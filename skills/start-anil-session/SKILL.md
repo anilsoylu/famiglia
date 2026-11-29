@@ -4,7 +4,7 @@ description: Start a work session in a project with Anil's rules (Turkish chat, 
 disable-model-invocation: true
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh)
 metadata:
-  version: 0.4.0
+  version: 0.5.0
 ---
 
 # Start Anil session
@@ -18,13 +18,13 @@ rules file from the project's `CLAUDE.md` instead of relying on this message.
 
 ## 1. Find the project
 
-`scripts/env-check.sh` runs the fixed checks of steps 1 and 4 and prints one `key: value` report. If an `ENV-CHECK`
+`scripts/env-check.sh` runs the fixed checks of steps 1 and 5 and prints one `key: value` report. If an `ENV-CHECK`
 block appears below, use it. Otherwise run `bash <this skill's folder>/scripts/env-check.sh` from the project
 directory and use its output.
 
 !`bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh || true`
 
-- Project root: the `repo:` line. `not a git repo`: use the current directory, still do steps 2 to 4, skip the git
+- Project root: the `repo:` line. `not a git repo`: use the current directory, still do steps 2 to 5, skip the git
   rows, and say in the report that commits and PRs need `git init` and a remote. `git is not runnable here`: report
   that as ✗ instead; it is not the same as a missing repo.
 - Default branch: `default-branch:` (gh first, then `origin/HEAD`, `init.defaultBranch`, else `main`).
@@ -77,7 +77,32 @@ one must be the same file. `rules.md` routes work to them.
 Do this directly rather than through a subagent, like the `CLAUDE.md` edit. Newly installed agents may only appear
 after `/agents` or in a new session.
 
-## 4. Check the environment
+## 4. Install the hooks
+
+Claude Code only; other agents skip this step and the report says hooks are Claude Code only. Two rules in `rules.md`
+get a hook that enforces them, because markdown alone doesn't guarantee them:
+
+- `hooks/guard.py` (PreToolUse, Bash) denies `git commit` on the default branch, and migration, seed or schema-push
+  commands whose database host isn't `localhost`, `127.0.0.1`, `::1` or a compose service, and asks the user when it
+  can't resolve the host. It shows only the host.
+- `hooks/stop-check.py` (Stop) notices a feature branch left with uncommitted changes or unpushed commits. It starts in
+  observe mode: it logs to `~/.claude/hooks/famiglia/stop-observe.jsonl` and never blocks.
+- Both are best effort, a tripwire and not a sandbox; the real protection stays in `rules.md` and local-only
+  database credentials.
+
+Steps:
+
+1. Run `python3 <this skill's folder>/scripts/install-hooks.py --dry-run`. It prints what it would copy to
+   `~/.claude/hooks/famiglia/` and the diff for `~/.claude/settings.json`. "Nothing to do" means they are already
+   installed; skip the rest of this step.
+2. Show the user that plan and ask one question: install the hooks? (AskUserQuestion in Claude Code.)
+3. On yes, run it without `--dry-run`. It only adds handlers, never removes or reorders existing ones, and writes
+   `settings.json.bak` first. On no, skip and note it.
+4. Tell the user how to move past observe mode: `python3 ~/.claude/hooks/famiglia/stop-check.py --report` shows how
+   often stops were flagged and why. Once the log looks right, add `--enforce` to the Stop hook's command in
+   `~/.claude/settings.json`; it then blocks a flagged stop once and asks to run `/dev-flow` or say what remains.
+
+## 5. Check the environment
 
 The `ENV-CHECK` block from step 1 holds the results. Fix only what the "If wrong" column says to fix; everything else
 is reported. A line the block lacks (the script failed, or it couldn't run) is checked by hand with the commands in
@@ -93,7 +118,7 @@ is reported. A line the block lacks (the script failed, or it couldn't run) is c
 | Tracked secrets | `tracked-env:`, `gitignore-env:` | Note it as a security risk; don't untrack or rewrite history without the user's yes |
 | Stack | `node:`, `python:`, `go:` (installed or lockfile versions, `(range)` when only the manifest has one), `compose-images:`, `stack-files:` | Report main frameworks and services with versions, used later for docs research. For an ecosystem the script only lists in `stack-files:`, read its lockfile |
 
-## 5. Report in Turkish
+## 6. Report in Turkish
 
 Use ✓ for OK, ✗ for missing or failed, ⚠ for works but risky. Then a notes list for anything that needs attention
 (only include notes that apply), then ask what to work on.
@@ -108,6 +133,7 @@ Stack: <framework@version, ...>; servisler: <postgres:17, ...>
 CLAUDE.md: kurallar bağlandı | zaten bağlı | güncellendi
 AGENTS.md: kurallar bağlandı | zaten bağlı | güncellendi
 Ajanlar: kuruldu <list> | mevcut, dokunulmadı <list>
+Hook'lar: kuruldu (gözlem modu) | zaten kurulu | atlandı | yalnızca Claude Code
 
 Notlar:
 - <default branch note, remote missing, non-local DB, tracked secrets, CLAUDE.md/AGENTS.md change goes into next commit>
@@ -122,6 +148,8 @@ Ne üzerinde çalışalım?
 | No `ENV-CHECK` block, or it shows the literal `!` line | Run `bash <this skill's folder>/scripts/env-check.sh` by hand from the project directory. |
 | `git is not runnable here` | Report git as ✗, still wire `CLAUDE.md` and `AGENTS.md` and install the agents, and skip the git rows. |
 | `db:` shows a `REMOTE` host the tests use | Stop and ask before any test, migration or seed; offer to point it at the compose DB service. |
+| `scripts/install-hooks.py` says `~/.claude/settings.json` is not valid JSON | Stop the hook step and report the error; never overwrite the file. The user fixes it, then rerun. |
+| `python3` is missing | Skip the hooks and say so in the report; the rules still apply as written. |
 | `gh` is missing or not logged in | Report GitHub as ✗ and tell the user to run `gh auth login`; `/cpr` and merge wait until then. |
 
 From here on, plan in the main thread and hand work to the agents as `rules.md` routes them.

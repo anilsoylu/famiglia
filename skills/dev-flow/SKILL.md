@@ -86,8 +86,11 @@ a blocker.
    code or scripts. A `BLOCKED` result is fixed before anything is committed.
 2. **Commit** with the project's git identity and an English Conventional Commit message.
 3. **PR**: `/cpr` (clean, then open or refresh the PR). The PR title and body pass `/no-tropes`.
-4. **Lead review**, only when code or scripts changed: run `/code-review medium` on the PR branch directly, with no
-   wrapper agent.
+4. **Lead review**, only when code or scripts changed. Pick the effort by risk: take the sha from
+   `git merge-base origin/<default-branch> HEAD`, then run `node <review skill folder>/review-tier.mjs . <sha>` (it
+   prints `none`, `medium`, `high` or `xhigh`). `none` skips the review. Otherwise run `/code-review <tier>` on the
+   PR branch directly, with no wrapper agent. You may escalate the tier with a stated reason, never downgrade it, and
+   never pick `max` or `ultra` yourself; those are for the user. No `node` or no `review` skill: use `medium`.
    - Nothing worth fixing: list the remaining findings under `## Found while working` in the PR body, then merge.
    - Findings to fix: post them as one PR comment (`gh pr comment`), fix them, push, and review only the fix commits,
      not the whole PR again (a fresh review of the same tree always finds something new). At most two fix rounds;
