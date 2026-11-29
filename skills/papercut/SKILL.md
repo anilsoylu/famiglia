@@ -52,8 +52,9 @@ Log once per distinct problem per session. Mention it in one line in your final 
 
    It prints one group per (ref, signature), most frequent first: count, blocked count, last seen, repos, and the
    latest record's six fields. If it prints `no papercuts`, tell the user and stop.
-2. Show the groups to the user as a short numbered list and ask which ones to turn into eval cases (one question, with
-   AskUserQuestion in Claude Code; a plain question elsewhere).
+2. Show the groups to the user as a short numbered list. Only groups seen 2 or more times are candidates; list single
+   ones but don't act on them. Ask which candidates to turn into eval cases (one question, with AskUserQuestion in
+   Claude Code; a plain question elsewhere).
 3. For each group the user picks, draft a case in `evals/<ref>/<case>/` of the skills repo that owns the ref. Read two
    or three existing cases there first and copy their exact format: case.yaml (schema version, name,
    `expected_outcome`, `scaffold_script`), prompt.md (frontmatter, then the user's prompt), a graders folder (numbered

@@ -46,6 +46,11 @@ Run them before and after a change, and keep the change only if nothing drops:
 claude plugin eval . --model claude-opus-5-5 --scaffold --trust-plugin --allow-tools Bash Write Edit -j 4 --no-publish
 ```
 
+- Keep a new case only if the baseline (no-plugin) arm fails the grader that targets the skill's behaviour and the
+  plugin arm passes it. A case both arms pass measures nothing.
+- Read per-case flips, not averages. A single-run drop on one case is noise: rerun only that case.
+- Put the eval cost (runs, time, tokens) in the PR body.
+
 ## Before you commit
 
 Run `sync-vendor.py --check`, `check-refs.py` and `sync-readme.py --check`. For our own skills, `check-refs.py` also

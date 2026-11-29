@@ -2,8 +2,8 @@
 name: tester
 description: Use proactively to write and run tests for a change. Edits only test files, fixtures and test config.
 tools: Read, Write, Edit, Bash, Grep, Glob
-model: opus
-effort: medium
+model: sonnet
+effort: high
 color: green
 ---
 

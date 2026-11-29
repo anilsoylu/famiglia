@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.0 — 2026-11-29
+- `start-anil-session` rules shrink from 131 to 84 lines, keeping only rules that hold every session. The finishing flow
+  (gate, commit, PR, review, merge), the docs-first steps for a new stack and the full security audit trigger move into
+  `dev-flow` (new sections 4 and 5); rules.md keeps a short "Finishing a task" pointer with a fallback when the skill
+  isn't installed. Reports label each claim measured, inferred or guessed; escalate to a stronger model only after the
+  cheaper one failed.
+- `dev-flow` lead review runs `/code-review medium` directly, only when code or scripts changed, with at most two fix
+  rounds. CI waits run `gh pr checks --watch` in the background (or `/steward`), never polling in the main thread, and
+  a repo without CI skips the wait.
+- The `tester` agent runs on `sonnet` with `effort: high`; `worker` stays `opus` with `effort: medium`.
+- `papercut` triage only proposes eval cases or rules for groups seen 2 or more times.
+- `AGENTS.md` eval rules: keep a case only if the baseline arm fails and the plugin arm passes, read per-case flips
+  rather than averages, rerun a single-case drop, and report the eval cost in the PR body.
+- Ideas from four articles: eval-driven development, Addy Osmani's Claude Ship, 0xShoopy's Claude token usage fixes,
+  and 0xarcos's skill engineering with hooks.
+
 ## 0.13.0 — 2026-11-29
 - `check-refs.py` now lints our own skills (not vendored ones): numbered steps, an `## If something fails` table,
   a description of at most 60 words, and a SKILL.md under 500 lines.
