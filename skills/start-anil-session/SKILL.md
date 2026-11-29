@@ -2,8 +2,9 @@
 name: start-anil-session
 description: Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents write code, local Docker tests, gate → cpr → merge), wired into CLAUDE.md so they survive /clear, and install his subagent roster.
 disable-model-invocation: true
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh)
 metadata:
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # Start Anil session
@@ -17,11 +18,17 @@ rules file from the project's `CLAUDE.md` instead of relying on this message.
 
 ## 1. Find the project
 
-- Project root: `git rev-parse --show-toplevel`. Not a git repo: use the current directory, still do steps 2 to 4,
-  skip the git rows, and say in the report that commits and PRs need `git init` and a remote.
-- Default branch, first that works: `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`,
-  `git symbolic-ref --short refs/remotes/origin/HEAD`, `git config init.defaultBranch`, else `main`.
-- Remote: `git remote -v`. No remote means `/cpr` and merge can't run yet; put that in the notes.
+`scripts/env-check.sh` runs the fixed checks of steps 1 and 4 and prints one `key: value` report. If an `ENV-CHECK`
+block appears below, use it. Otherwise run `bash <this skill's folder>/scripts/env-check.sh` from the project
+directory and use its output.
+
+!`bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh || true`
+
+- Project root: the `repo:` line. `not a git repo`: use the current directory, still do steps 2 to 4, skip the git
+  rows, and say in the report that commits and PRs need `git init` and a remote. `git is not runnable here`: report
+  that as ✗ instead; it is not the same as a missing repo.
+- Default branch: `default-branch:` (gh first, then `origin/HEAD`, `init.defaultBranch`, else `main`).
+- Remote: `remote:`. `none` means `/cpr` and merge can't run yet; put that in the notes.
 
 ## 2. Wire the rules into CLAUDE.md
 
@@ -63,18 +70,19 @@ after `/agents` or in a new session.
 
 ## 4. Check the environment
 
-Run the checks in parallel where possible. Fix only what the "If wrong" column says to fix; everything else is
-reported.
+The `ENV-CHECK` block from step 1 holds the results. Fix only what the "If wrong" column says to fix; everything else
+is reported. A line the block lacks (the script failed, or it couldn't run) is checked by hand with the commands in
+`scripts/env-check.sh`.
 
-| Check | How | If wrong |
+| Check | Lines | If wrong |
 |---|---|---|
-| GitHub account | `gh auth status` active account | `gh auth switch -u anilsoylu`; if that account isn't logged in, tell the user to run `gh auth login` |
-| Git author | effective `git config user.name` and `user.email` | Name isn't `anilsoylu`: if the global identity is `anilsoylu`, set repo-local name and email from it; otherwise ask the user |
-| Branch | current vs default branch | On the default branch: first task starts on a new kebab-case feature branch (note) |
-| Docker | `docker info`; `docker compose ps` if `compose.y(a)ml` or `docker-compose.y(a)ml` exists | Report; start services only when a test needs them |
-| Test database | DB URLs in `.env*` and config files, host part only | Non-local host: ⚠ in the report plus a note that tests, migrations and seeds stay blocked until it points at local Docker; offer to switch it to the compose DB service. Never print credentials |
-| Tracked secrets | `git ls-files` for `.env*` (except `.env.example`-style templates), `.gitignore` coverage | Note it as a security risk; don't untrack or rewrite history without the user's yes |
-| Stack | lockfile versions first, manifest ranges if there's no lockfile; DB/service images from compose | Report main frameworks and services with versions, used later for docs research |
+| GitHub account | `gh-active:`, `gh-accounts:` | `gh auth switch -u anilsoylu`; if that account isn't in `gh-accounts:`, tell the user to run `gh auth login` |
+| Git author | `git-author:` (effective), `git-author-global:` | Name isn't `anilsoylu`: if the global identity is `anilsoylu`, set repo-local name and email from it; otherwise ask the user |
+| Branch | `branch:`, `on-default-branch:` | On the default branch: first task starts on a new kebab-case feature branch (note) |
+| Docker | `docker:`, `compose:` (each service and its state) | Report; start services only when a test needs them |
+| Test database | `db:` (file, key, host only, `local` / `REMOTE` / `unresolved variable`, `template`) | `REMOTE` in a non-template file the tests use: ⚠ in the report plus a note that tests, migrations and seeds stay blocked until it points at local Docker; offer to switch it to the compose DB service. `unresolved variable`: find where the value comes from before calling it local. Never print credentials |
+| Tracked secrets | `tracked-env:`, `gitignore-env:` | Note it as a security risk; don't untrack or rewrite history without the user's yes |
+| Stack | `node:`, `python:`, `go:` (installed or lockfile versions, `(range)` when only the manifest has one), `compose-images:`, `stack-files:` | Report main frameworks and services with versions, used later for docs research. For an ecosystem the script only lists in `stack-files:`, read its lockfile |
 
 ## 5. Report in Turkish
 

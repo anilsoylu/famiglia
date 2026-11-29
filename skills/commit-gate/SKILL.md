@@ -3,8 +3,9 @@ name: commit-gate
 description: >-
   Pre-commit gate: /perf, /optimize, then /security-audit on the current diff, one go/no-go report. Never commits.
   For "ready to commit", "check before I commit". A standalone perf or security question goes to that skill.
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/classify-diff.py), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/classify-diff.py *)
 metadata:
-  version: 0.1.0
+  version: 0.2.0
 ---
 
 # Commit gate
@@ -19,11 +20,20 @@ run here, because the gate never commits.
 
 ## 0. Scope the diff
 
-- Diff = staged + unstaged changes vs `HEAD` (`git diff HEAD --stat`, plus untracked files from
-  `git ls-files --others --exclude-standard`). If the user named a range or branch, use that instead.
-- Classify each changed file: **runtime code** (anything that executes in the app, server, worker, build), **web assets**
-  (images, CSS, JS bundles, fonts, HTML, build/bundler config), **docs/config only** (markdown, comments, CI yaml, lockfile-only).
-- If there's no diff, say so and stop.
+`scripts/classify-diff.py` scopes and classifies the diff. If a `CLASSIFY-DIFF` block appears below, use it. Otherwise
+run `python3 <this skill's folder>/scripts/classify-diff.py` from the project directory and use its output. If the user
+named a range or branch, run it again with that as the argument (`... classify-diff.py main` diffs `main...HEAD`).
+
+!`python3 ${CLAUDE_SKILL_DIR}/scripts/classify-diff.py || true`
+
+- Default scope: staged + unstaged changes vs `HEAD`, plus untracked files. Each file lands in **runtime** (code that
+  executes in the app, server, worker or build), **assets** (images, CSS, JS bundles, fonts, HTML, build/bundler config)
+  or **docs** (markdown, comment-only code edits, CI yaml, lockfiles, env and data files, other config).
+- `unknown` files count as runtime unless reading them shows they are data or docs. Move a file between groups when
+  its content says the script guessed wrong, and say so in the report.
+- `perf:` and `perf-web-assets:` feed step 1. `result: no diff`: say so and stop. An `error:` line, or no output at
+  all (no `python3`): fix the cause, or classify by hand from `git diff HEAD --stat` and
+  `git ls-files --others --exclude-standard` with the same three groups.
 
 ## 1. Perf → `/perf`
 
