@@ -6,6 +6,7 @@ project's `CLAUDE.md`, which `/start-anil-session` wires up.
 ## Language
 
 - Talk to the user in Turkish.
+- Keep reports short.
 - Everything that lands in the repo is professional English: code, comments, file and folder names, docs, commit
   messages, PR titles and bodies, test names, log messages.
 
@@ -25,6 +26,19 @@ project's `CLAUDE.md`, which `/start-anil-session` wires up.
   follow the language's own convention (camelCase in JS/TS, snake_case in Python, PascalCase for types), because
   kebab-case is not a valid identifier in most languages.
 - Match the surrounding code's style before your own preferences.
+
+## Ambitious asks are the target
+
+- Asks may sound a little delusional on purpose ("make this 100x faster", "delete half the codebase without breaking
+  anything", "turn every bug we've ever fixed into a property test", "find all implicit invariants, formally prove them
+  or find counterexamples"). Treat them as the real goal, not hyperbole: plan toward the full target, measure how far
+  you got, say what blocks the rest.
+- A property or regression test counts only after it failed once: revert the fix (or plant the defect) on a throwaway
+  copy, see it fail, restore.
+- Invariants: label each result exhaustive or bounded/sampled, and never claim more certainty than that. Replay a
+  counterexample against the real code step by step; a step the code can't take means the model is wrong.
+- Slowness is a bug. Never mistake patience for progress. When a workflow drags, stop waiting it out; diagnose the
+  bottleneck, fix it before you run it again, and record reusable findings in your project notes.
 
 ## Main thread orchestrates, subagents write code
 
@@ -55,6 +69,11 @@ Route each task to its agent:
 - After a subagent finishes, the main thread reads the diff (`git diff`) and checks it against the brief before moving
   on. A subagent's summary is a claim, not proof.
 - The main thread may still read files, run git/gh, and run read-only commands to plan and verify.
+- Lean flow, because cost matters: use as few subagents as the task needs. `/commit-gate` runs only when the diff has
+  runtime code or scripts, never for docs/markdown-only diffs. `/review` runs only when code or scripts changed. Evals
+  run only for the skill whose description or behaviour changed, one run. Before fanning out to more than 3
+  subagents, state the expected count and ask. The main thread runs git/gh itself; it doesn't spawn an agent just to
+  commit or open a PR.
 - When a skill or tool creates friction (a wrong step, a retry loop, a missing fallback), main thread or subagent logs
   it once with the `papercut` skill, then carries on.
 
@@ -88,11 +107,11 @@ defaults are rarely the recommended integration.
 
 For each finished unit of work, in this order and without asking between steps (stop only on a blocker):
 
-1. **Gate**: run `/commit-gate` in the `worker` agent. It runs `/perf`, then `/optimize`, then `/security-audit` on the
+1. **Gate**: run `/commit-gate` in the `worker` agent (skip it for docs/markdown-only diffs). It runs `/perf`, then `/optimize`, then `/security-audit` on the
    diff. A `BLOCKED` result is fixed (by a subagent) before anything is committed.
 2. **Commit** as `anilsoylu` with an English Conventional Commit message.
 3. **PR**: run `/cpr` (clean, then open or refresh the PR). Make sure the PR title and body pass `/no-tropes`.
-4. **Lead review**: run `/review` on the PR branch inside one `general-purpose` subagent, so the diff and the
+4. **Lead review** (only when code or scripts changed): run `/review` on the PR branch inside one `general-purpose` subagent, so the diff and the
    reviewer's reasoning stay out of the main context; `/review` spawns the `reviewer` agent itself. The subagent
    returns only the tier and the findings (`[ADOPT]` / `[NOTE]`, with `file:line`).
    - Tier `none` or `medium`: `/review` skips by design; go to merge.
@@ -107,6 +126,6 @@ For each finished unit of work, in this order and without asking between steps (
 
 ## Full security audit
 
-`/commit-gate` already reviews every diff. Beyond that, run a full `/security-audit` (ask the user first, it is long)
+`/commit-gate` already reviews every code diff. Beyond that, run a full `/security-audit` (ask the user first, it is long)
 before a release, and when work touches authentication, authorization, payments, file uploads, secrets handling, or
 CI/deploy permissions.

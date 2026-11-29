@@ -31,7 +31,9 @@ named a range or branch, run it again with that as the argument (`... classify-d
   or **docs** (markdown, comment-only code edits, CI yaml, lockfiles, env and data files, other config).
 - `unknown` files count as runtime unless reading them shows they are data or docs. Move a file between groups when
   its content says the script guessed wrong, and say so in the report.
-- `perf:` and `perf-web-assets:` feed step 1. `result: no diff`: say so and stop. An `error:` line, or no output at
+- `perf:` and `perf-web-assets:` feed step 1. `result: no diff`: say so and stop. Every file is Markdown
+  or plain text (`.md`, `.mdx`, `.txt`): report `commit-gate: docs-only diff, nothing to gate` and stop; don't run
+  `/perf`, `/optimize` or `/security-audit`. CI files, env files, lockfiles and config still get `/security-audit`. An `error:` line, or no output at
   all (no `python3`): fix the cause, or classify by hand from `git diff HEAD --stat` and
   `git ls-files --others --exclude-standard` with the same three groups.
 
@@ -50,7 +52,7 @@ named a range or branch, run it again with that as the argument (`... classify-d
 
 ## 3. Security → `/security-audit`
 
-- Always runs, even on docs/config-only diffs, because secrets and CI changes live there.
+- Runs whenever step 0 didn't stop the gate, including on assets-only diffs.
 - Use its **guidance mode** as a focused review of this diff. Don't start the full six-phase audit (that's for project end).
 - Check at least: secrets or tokens added, authz on new/changed routes, input validation, injection, unsafe
   deserialization/file paths, new dependencies, CI/workflow permission changes.
@@ -85,3 +87,12 @@ stay inside the diff's files. If a fix needs a wider change, report it as a bloc
 - No `/security-audit`: review the diff against `../dev-flow/references/guardian/A-appsec-identity.md` and `../dev-flow/references/guardian/E-http-api.md`
   if present, otherwise the checklist in step 3.
 Say which fallback you used.
+
+## If something fails
+
+| Failure | Fix |
+|---|---|
+| No `CLASSIFY-DIFF` block, or it shows the literal `!` line | Run `python3 <this skill's folder>/scripts/classify-diff.py` by hand from the project directory. |
+| `git` isn't runnable or this isn't a repo | Report `BLOCKED: no diff to gate` and stop; there is nothing to scope. |
+| The repo has no tests | Write `tests run: none in repo` in the report and lean on the security review; don't add a test framework without asking. |
+| `/optimize` can't build a parity harness | Skip the rewrite, list the hot spot as a note, and keep the original code. |

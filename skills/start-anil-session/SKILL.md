@@ -1,6 +1,6 @@
 ---
 name: start-anil-session
-description: Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents write code, local Docker tests, gate → cpr → merge), wired into CLAUDE.md so they survive /clear, and install his subagent roster.
+description: Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents write code, local Docker tests, gate → cpr → merge), wired into CLAUDE.md and AGENTS.md so they survive /clear, and install his subagent roster.
 disable-model-invocation: true
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh)
 metadata:
@@ -30,7 +30,7 @@ directory and use its output.
 - Default branch: `default-branch:` (gh first, then `origin/HEAD`, `init.defaultBranch`, else `main`).
 - Remote: `remote:`. `none` means `/cpr` and merge can't run yet; put that in the notes.
 
-## 2. Wire the rules into CLAUDE.md
+## 2. Wire the rules into CLAUDE.md and AGENTS.md
 
 The project-root `CLAUDE.md` must end up with exactly one copy of this block:
 
@@ -46,8 +46,17 @@ The project-root `CLAUDE.md` must end up with exactly one copy of this block:
 - Block present but different, or present more than once: replace them with the single block above.
 - Block present and identical: nothing to do.
 
-This is a small config edit, so do it directly rather than through a subagent. It goes into the next commit; the
-import resolves only on Anil's machine and is ignored for other contributors.
+Do the same for the project-root `AGENTS.md`, read by Codex, Cursor and other agents. `AGENTS.md` has no `@` imports,
+so its block holds a plain path reference instead, with the same markers and the same create, append, replace rules:
+
+```
+<!-- start-anil-session:begin -->
+Follow the working rules in `~/.claude/skills/start-anil-session/references/rules.md`.
+<!-- start-anil-session:end -->
+```
+
+These are small config edits, so do them directly rather than through a subagent. They go into the next commit; the
+reference resolves only on Anil's machine and is ignored for other contributors.
 
 ## 3. Install the agents
 
@@ -97,12 +106,22 @@ Oturum hazır: <repo> (<current branch>, default: <default branch>)
 <✓|⚠> Test DB: <host>
 Stack: <framework@version, ...>; servisler: <postgres:17, ...>
 CLAUDE.md: kurallar bağlandı | zaten bağlı | güncellendi
+AGENTS.md: kurallar bağlandı | zaten bağlı | güncellendi
 Ajanlar: kuruldu <list> | mevcut, dokunulmadı <list>
 
 Notlar:
-- <default branch note, remote missing, non-local DB, tracked secrets, CLAUDE.md change goes into next commit>
+- <default branch note, remote missing, non-local DB, tracked secrets, CLAUDE.md/AGENTS.md change goes into next commit>
 
 Ne üzerinde çalışalım?
 ```
+
+## If something fails
+
+| Failure | Fix |
+|---|---|
+| No `ENV-CHECK` block, or it shows the literal `!` line | Run `bash <this skill's folder>/scripts/env-check.sh` by hand from the project directory. |
+| `git is not runnable here` | Report git as ✗, still wire `CLAUDE.md` and `AGENTS.md` and install the agents, and skip the git rows. |
+| `db:` shows a `REMOTE` host the tests use | Stop and ask before any test, migration or seed; offer to point it at the compose DB service. |
+| `gh` is missing or not logged in | Report GitHub as ✗ and tell the user to run `gh auth login`; `/cpr` and merge wait until then. |
 
 From here on, plan in the main thread and hand work to the agents as `rules.md` routes them.

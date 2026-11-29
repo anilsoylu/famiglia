@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.0 — 2026-11-29
+- `check-refs.py` now lints our own skills (not vendored ones): numbered steps, an `## If something fails` table,
+  a description of at most 60 words, and a SKILL.md under 500 lines.
+- Added an `## If something fails` table to `ci-speed`, `find-state-machines`, `optimize`, `product-growth-audit`,
+  `review`, `seo-agency` and `suck-codebase`. `find-state-machines` now lists its work as numbered steps.
+- Added an `## If something fails` table to `commit-gate`, `dev-flow` and `start-anil-session`, covering a missing
+  script block, git not runnable, a repo without tests or CI, and a remote test database.
+- `start-anil-session` now wires the rules into the project's `AGENTS.md` as well as `CLAUDE.md`, as a plain path
+  reference because `AGENTS.md` has no `@` imports.
+- `start-anil-session` rules: ambitious asks are the real target (plan for all of it, measure, name what blocks the
+  rest); slowness is a bug to diagnose, not wait out; reports stay short; a lean flow runs `/commit-gate` and `/review`
+  only for code or script diffs and evals only for the changed skill, asks before fanning out past 3 subagents, and
+  keeps git/gh in the main thread; a test counts only after it failed once;
+  invariant results say whether they are exhaustive or bounded, and counterexamples are replayed against the real code.
+- `commit-gate` stops with "docs-only diff, nothing to gate" when the diff has no runtime or asset files. The `worker`
+  agent may now branch, commit, push and run `/cpr` when its brief asks, but never merges.
+- `dev-flow` testing guidance and `find-state-machines` pick up the same two rules: see a new test fail once, and label
+  a check exhaustive or bounded and replay a counterexample before calling it a bug. Ideas from
+  DeadInternetStudios/100x-engineer-skill (MIT).
+
 ## 0.12.0 — 2026-11-29
 - The fixed checks in three skills now run as scripts that print one compact block, and the skill text only says what
   to do with each result. `start-anil-session` uses `scripts/env-check.sh` (GitHub account, git author, default

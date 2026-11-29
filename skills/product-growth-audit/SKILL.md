@@ -1,13 +1,10 @@
 ---
 name: product-growth-audit
 description: >-
-  Read-only, evidence-first audit of a live app or SaaS that finds what holds back activation, retention, engagement and
-  paid conversion, sizes how much the current user base can still give, checks whether paid acquisition can pay back,
-  and ends in a prioritized opportunity list with the build each item needs. Use it whenever someone wants to understand
-  why users don't stay or pay, asks "where should engineering effort go", "why aren't we growing", "how much can we
-  improve without new users", wants a product/growth/data audit from analytics, the production database and billing
-  data, or wants to judge a growth playbook (influencers, paywall redesign, SEO tools) against their own numbers, even
-  if they never say "audit". Works on any product: it discovers the stack, data sources and business model first.
+  Read-only, evidence-first growth audit of a live app or SaaS: finds what holds back activation, retention and paid
+  conversion, sizes the upside, and ends in a prioritized plan. Use when someone asks why users don't stay or pay,
+  "where should engineering effort go", "why aren't we growing", or wants a product/growth audit from analytics,
+  database and billing data.
 ---
 
 # Product growth audit
@@ -89,6 +86,17 @@ Also list what **not** to do, with the reason: for example A/B tests when the tr
 Before writing, recompute the headline numbers (the ones in the executive summary and the north-star table) a second way, for example with a separate query or by counting from the raw rows, and fix any that don't match. A wrong headline number undoes the trust the rest of the report earns.
 
 Fit the length to the question. A full audit uses `references/report-template.md`; a narrow question (one rate, one test, one decision) gets a short answer with only the sections it needs, still with numbers, n and labels. Write in the language the owner writes in. Put it where the owner will read it (a plan file, a doc, or the reply). Then stop: present the findings, ask for the decisions that are genuinely theirs (money, scope, product direction), and wait for approval before any implementation.
+
+## If something fails
+
+| Failure | Fix |
+|---|---|
+| A source answers "unauthenticated" or there are no credentials | Check how the value was loaded (Guardrails). Still none: ask for an export and say the audit covers only what you can read. |
+| The production database can't be opened read-only | Don't query it. Ask for a read replica, a read-only role or an export. |
+| A metric drops to zero or jumps on one date | Run the measurement sanity check (Phase 1, step 4) and confirm with a second source before calling it a bug. |
+| An API rate-limits the key | Stop bulk pulls, narrow the date range and pull the rest later, never on a release day. |
+| A group has fewer than about 30 users | Report the result as directional only, with n. |
+| A headline number differs when computed a second way | Find the cause (filter, date window, internal users) and fix it before the report goes out. |
 
 ## Evidence labels
 

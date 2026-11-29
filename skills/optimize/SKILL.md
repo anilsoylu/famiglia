@@ -35,6 +35,16 @@ project-wide sweep.
    behavior-adjacent code. Invoked standalone, run clean first; in a handoff
    clean already ran.
 
+## If something fails
+
+| Failure | Fix |
+|---|---|
+| No tests cover the routine and its output depends on the clock, randomness or I/O | Fix the seed, stub the clock and record the I/O as fixtures, then write the characterization test. |
+| Bitwise parity fails after the rewrite | Revert the rewrite, keep the cleaned code and say why. A tolerance needs the user's sign-off. |
+| The timing is too noisy to show a difference | Run more repetitions and report the median and spread. If the gain stays inside the noise, report no measurable gain and revert. |
+| No representative input exists | Build one at the largest real size you can find (fixtures, logs, the user's data) and state its size next to the numbers. |
+| No named routine and no hot spot in the diff | Stop and hand off to `/perf`. |
+
 ## Don't
 
 - Optimize by guess or sweep the project — one named routine at a time.

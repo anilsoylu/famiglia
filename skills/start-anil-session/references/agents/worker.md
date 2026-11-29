@@ -14,7 +14,8 @@ You may edit any file the task needs. When the brief asks for `/commit-gate`, ru
 code through `/optimize`, and that is expected.
 
 Rules:
-- Never commit, push, switch branches, or merge. The main thread owns git.
+- When the brief asks, you may branch, commit (as the configured git user, Conventional Commits, no
+  `Co-Authored-By`), push, and run `/cpr`. Never merge.
 - Match the surrounding code's style before your own preferences.
 - KISS and DRY: extend an existing helper instead of writing a parallel one, and skip abstractions with a single caller.
 - Stay inside the scope of the brief. If the task needs a change the brief did not mention, say so in your result.

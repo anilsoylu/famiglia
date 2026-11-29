@@ -5,6 +5,10 @@ skill's markdown points to exists.
 A reference is any `backticked` token ending in .md, .py, .sh, .json or a trailing / . It resolves against the skill dir,
 then the skill's references/ dir, then the file's own dir. Vendored skills (vendor.json) only get the frontmatter check,
 and a spec miss there is a warning: they stay byte-for-byte upstream.
+
+Our own skills must also have numbered steps (a `1.` list item, `## 1.` heading or `**1.` label), a
+`## If something fails` section with a failure -> fix table, a description of at most 60 words, and a SKILL.md under 500
+lines.
 """
 import json, re, sys
 from pathlib import Path
@@ -12,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NAME = re.compile(r"^(?=.{1,64}$)[a-z0-9]+(-[a-z0-9]+)*$")
 REF = re.compile(r"`([\w./-]+\.(?:md|py|sh|json|mjs|cjs)|[\w./-]+/)`")
+STEPS = re.compile(r"^\s*(?:#+ |\*\*)?1\.\s", re.M)
+FAILS = re.compile(r"^## If something fails\n(.*?)(?=^## |\Z)", re.M | re.S)
 IGNORE = {"AGENCY.md", "CLIENT.md", "HANDOFF.md", "LEDGER.md", "LINKS.md", "TECH.md", "REPORT.md", "STRATEGY.md",
           "SITE.md", "RULES.md", "CLAUDE.md", "geo.md", "keywords.md", "agency/", "docs/", "plans/", "briefs/", "pages/", "data/", "scratch/",
           "artifacts/", "README.md", "SKILL.md", "CONTRIBUTING.md", "AGENTS.md", "CODING_STANDARDS.md", "package.json", "app.json",
@@ -51,6 +57,14 @@ def main() -> int:
             warnings += [f"{skill.name}: {m}" for m in spec]
             continue
         errors += [f"{skill.name}: {m}" for m in spec]
+        text = sk.read_text()
+        lines, words = text.count("\n"), len(desc.split())
+        fails = FAILS.search(text)
+        errors += [f"{skill.name}: {m}" for ok, m in (
+            (fails and re.search(r"^\|", fails.group(1), re.M), "no `## If something fails` section with a table"),
+            (lines < 500, f"SKILL.md is {lines} lines, max is 499"),
+            (words <= 60, f"description is {words} words, max is 60"),
+            (STEPS.search(text), "no numbered steps")) if not ok]
         for md in skill.rglob("*.md"):
             if "evals" in md.parts:
                 continue

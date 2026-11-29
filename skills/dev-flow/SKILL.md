@@ -1,7 +1,7 @@
 ---
 name: dev-flow
 description: >-
-  Stage-aware delivery flow for a feature or project: plan with the guardian risk review, build, review, commit
+  Stage-aware delivery flow for a feature or project: plan with guardian risk review, build, review, commit
   gate, merge through /cpr, and the production-readiness audit at the end. For "the usual flow", "what's next", "the
   feature is done", "is it production ready", "what if the server dies / how does it scale". A single narrow ask
   goes to its own skill.
@@ -74,6 +74,15 @@ Every hand-off has a fallback, so the flow still works when someone installs onl
 | `/cpr` | clean the diff by hand, topical commits, `gh pr create`/`gh pr edit` with a body describing the whole change, print the PR link (the merge steps stay this stage's either way) |
 | `/security-audit` | `references/guardian/A-appsec-identity.md` + `references/guardian/E-http-api.md` + audit checklist sections B, C, D, F |
 | `/frontend-design`, `/ui-ux-pro-max`, `vercel-react-best-practices`, `vercel:*` | follow the repo's existing UI patterns |
+
+## If something fails
+
+| Failure | Fix |
+|---|---|
+| No `DEV-FLOW-STAGE` block, or it shows the literal `!` line | Run `bash <this skill's folder>/scripts/detect-stage.sh` by hand from the project directory. |
+| `git` isn't runnable or this isn't a repo | Pick the stage from the user's words alone and say the repo signals were unavailable. |
+| Merge stage, but the repo has no CI | Don't wait for checks; report the local test command and its result in the PR body, then merge when asked. |
+| A stage's reference file is missing | Use that stage's row in the fallback table above and say which file was missing. |
 
 ## Rules that hold in every stage
 

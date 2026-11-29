@@ -129,7 +129,7 @@ Every hand-off has a fallback, so a skill still works when you install it alone.
 | Skill | What it does | From |
 |---|---|---|
 | [start-anil-session](skills/start-anil-session/) | Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents write code, local Docker tests, gate →… | famiglia |
-| [dev-flow](skills/dev-flow/) | Stage-aware delivery flow for a feature or project: plan with the guardian risk review, build, review, commit gate, merge through /cpr, and the… | famiglia |
+| [dev-flow](skills/dev-flow/) | Stage-aware delivery flow for a feature or project: plan with guardian risk review, build, review, commit gate, merge through /cpr, and the… | famiglia |
 | [grill-with-docs](skills/grill-with-docs/) | A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go. | [mattpocock/skills](https://github.com/mattpocock/skills) |
 | [grilling](skills/grilling/) | Grill the user relentlessly about a plan, decision, or idea. | [mattpocock/skills](https://github.com/mattpocock/skills) |
 | [domain-modeling](skills/domain-modeling/) | Build and sharpen a project's domain model. | [mattpocock/skills](https://github.com/mattpocock/skills) |
@@ -194,7 +194,7 @@ Every hand-off has a fallback, so a skill still works when you install it alone.
 
 | Skill | What it does | From |
 |---|---|---|
-| [product-growth-audit](skills/product-growth-audit/) | Read-only, evidence-first audit of a live app or SaaS that finds what holds back activation, retention, engagement and paid conversion, sizes how… | famiglia |
+| [product-growth-audit](skills/product-growth-audit/) | Read-only, evidence-first growth audit of a live app or SaaS: finds what holds back activation, retention and paid conversion, sizes the upside, and… | famiglia |
 | [cro](skills/cro/) | When the user wants to optimize, improve, or increase conversions on any marketing page or form — including homepage, landing pages, pricing pages,… | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) |
 | [analytics](skills/analytics/) | When the user wants to set up, improve, or audit analytics tracking and measurement. | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) |
 | [lead-magnets](skills/lead-magnets/) | When the user wants to create, plan, or optimize a lead magnet for email capture or lead generation. | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) |
