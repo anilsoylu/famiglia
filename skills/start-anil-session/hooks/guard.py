@@ -7,8 +7,10 @@
   resolved. The reason names only the host, never the URL or a password.
 
 The command is split into segments on `&&`, `||`, `;`, `|`, `&`, parentheses and newlines, after heredoc bodies are
-removed. Each segment is judged by its command word only (after `KEY=val` prefixes and wrappers such as `npx`), so a
-grep pattern or a commit message that mentions a migration is not a migration.
+removed. Each segment is judged by its command word only (after `KEY=val` prefixes and wrappers such as `npx`,
+`timeout` or `dotenv`), so a grep pattern or a commit message that mentions a migration is not a migration. Tools run
+through a package manager (`yarn prisma ...`), `bash -c` and `eval` strings are judged the same way; a `$(...)` or
+backtick substitution that runs a migration asks the user. Best effort: a tripwire, not a sandbox.
 
 Reads the hook JSON on stdin. Prints a decision on stdout or nothing (no decision). Always exits 0, so a bug here
 never breaks the session; when unsure, it allows.
@@ -47,8 +49,11 @@ SEPARATORS = ";&|()\n"
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 HEREDOC = re.compile(r"(?<!<)<<-?\s*\\?(['\"]?)([A-Za-z_][\w.-]*)\1")
 ARITH = re.compile(r"\$\(\(.*?\)\)")
-WRAPPERS = {"npx", "bunx", "env", "sudo", "python", "python3"}
-WRAPPER_PAIRS = {("pnpm", "exec"), ("bundle", "exec"), ("uv", "run"), ("poetry", "run")}
+SUBST = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
+WRAPPERS = {"npx", "bunx", "env", "sudo", "python", "python3", "timeout", "time", "nohup", "dotenv"}
+WRAPPER_PAIRS = {("bundle", "exec"), ("uv", "run"), ("poetry", "run")}
+SHELLS = {"bash", "sh", "zsh"}
+DOTENV = "dotenv -e"  # env key for a file named by `dotenv -e`; not a valid shell name, so it never collides
 PACKAGE_MANAGERS = {"npm", "pnpm", "yarn", "bun"}
 VALUE_OPTIONS = {"--filter", "-F", "-w", "--workspace", "-C", "--dir", "--prefix", "--cwd", "workspace"}
 DB_KEYS = ("DATABASE_URL", "POSTGRES_URL", "DB_HOST")
@@ -56,6 +61,7 @@ LOCAL = {"localhost", "127.0.0.1", "::1"}
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 REASON_BRANCH = "Commit on a feature branch; rules.md: never on the default branch."
 REASON_DB = "rules.md: migrations run against local Docker only."
+REASON_SUBST = f"A command substitution runs a migration; the guard can't tell where. {REASON_DB}"
 
 
 def git(cwd, *args):
@@ -116,7 +122,13 @@ def command_words(words, env):
         elif tuple(words[i:i + 2]) in WRAPPER_PAIRS:
             i, wrapped = i + 1, True
         elif w in WRAPPERS:
-            wrapped = True
+            wrapped = w
+        elif wrapped == "timeout" and not w.startswith("-"):
+            wrapped = True  # the duration
+        elif wrapped == "dotenv" and w == "-e" and i + 1 < len(words):
+            i += 1
+            if words[i] not in (".env", ".env.local"):
+                env[DOTENV] = words[i]
         elif not (wrapped and w.startswith("-")):
             break
         i += 1
@@ -148,29 +160,64 @@ def on_default_branch(cwd):
     return branch == default or not default and branch in ("main", "master")
 
 
-def script_name(words):
-    """The package.json script a package-manager command runs, or None."""
+def switches_branch(cwd, args):
+    """Whether `git checkout`/`git switch` with `args` changes the branch (not `checkout -- <file>`)."""
+    if {"-b", "-B", "-c", "-C", "--orphan"} & set(args):
+        return True
+    if "--" in args:
+        return False
+    return any(a == "-" or not a.startswith("-") and not (cwd and (Path(cwd) / a).exists()) for a in args)
+
+
+def script_index(words):
+    """(index of the script or tool a package-manager command runs, whether `run`/`exec`/`dlx` named it)."""
     ran, i = False, 1
     while i < len(words):
         w = words[i]
         if w in VALUE_OPTIONS:
             i += 2
             continue
-        if w in ("run", "run-script"):
+        if w in ("run", "run-script", "exec", "dlx"):
             ran = True
         elif not w.startswith("-"):
-            return w if ran or words[0] != "npm" else None
+            break
         i += 1
-    return None
+    return i, ran
+
+
+def tool_key(word):
+    name = Path(word).name
+    name = "typeorm" if name.startswith("typeorm") else name.removesuffix("-cli")
+    return name if name in TOOLS else None
+
+
+def tool_words(words):
+    """For `yarn prisma ...` or `pnpm dlx drizzle-kit ...`, the words from the tool on; else `words`."""
+    if Path(words[0]).name in PACKAGE_MANAGERS:
+        i, _ = script_index(words)
+        if i < len(words) and tool_key(words[i]):
+            return words[i:]
+    return words
 
 
 def is_migration(words):
     name = Path(words[0]).name
     if name in PACKAGE_MANAGERS:
-        script = script_name(words) or ""
+        i, ran = script_index(words)
+        script = words[i] if i < len(words) and (ran or name != "npm") else ""
         return any(k in script for k in SCRIPT_WORDS)
-    pattern = TOOLS.get("typeorm" if name.startswith("typeorm") else name.removesuffix("-cli"))
+    pattern = TOOLS.get(tool_key(words[0]) or "")
     return bool(pattern and re.search(pattern, " ".join(words[1:])))
+
+
+def substitution_migrates(segment):
+    """Whether a `$(...)` or backtick substitution left in `segment` (quoted or backticked) runs a migration."""
+    for m in SUBST.finditer(" ".join(segment)):
+        for inner in segments(m.group(1) or m.group(2) or ""):
+            words = command_words(inner, {})
+            if words and is_migration(tool_words(words)):
+                return True
+    return False
 
 
 def env_value(cwd):
@@ -246,6 +293,8 @@ def check_db(cwd, words, env):
         if key is None:
             key = next((k for k in DB_KEYS if os.environ.get(k)), None)
             value = os.environ.get(key) if key else None
+        if key is None and DOTENV in env:
+            return "ask", f"Database settings come from {env[DOTENV]}, which the guard doesn't read. {REASON_DB}"
         if key is None and cwd:
             key, value = env_value(cwd)
     host, local_file = host_of(key, value)
@@ -256,32 +305,47 @@ def check_db(cwd, words, env):
     return "deny", f"Database host '{host}' is not local Docker. {REASON_DB} Ask the user."
 
 
-def main():
-    data = json.loads(RAW)
-    command = (data.get("tool_input") or {}).get("command") or ""
-    cwd = resolve(data.get("cwd") or os.getcwd(), ".")
-    exported, switched = {}, False
+def judge(command, cwd, exported, depth=0):
+    """(decision, reason) for the first segment of `command` that needs one, else None."""
+    switched = False
     for segment in segments(command):
+        if substitution_migrates(segment):
+            return "ask", REASON_SUBST
         env = dict(exported)  # inline `KEY=val` applies to its own segment only
         words = command_words(segment, env)
         if not words:
             continue
+        words = tool_words(words)
         name = Path(words[0]).name
         if name == "export":
             command_words(words[1:], exported)
         elif name == "cd":
             target = words[1] if len(words) > 1 else "~"
             cwd = None if target == "-" else resolve(cwd, target)
+        elif name in SHELLS and "-c" in words[:-1] or name == "eval":
+            inner = words[words.index("-c") + 1] if name in SHELLS else " ".join(words[1:])
+            verdict = depth < 2 and judge(inner, cwd, env, depth + 1)
+            if verdict:
+                return verdict
         elif name == "git":
             where, sub = git_target(cwd, words)
             if sub in ("checkout", "switch"):
-                switched = True  # the branch at commit time is unknown
+                switched = switched or switches_branch(where, words[words.index(sub) + 1:])
             elif sub == "commit" and not switched and on_default_branch(where):
-                return decide("deny", REASON_BRANCH)
+                return "deny", REASON_BRANCH
         elif is_migration(words):
             verdict = check_db(cwd, words, env)
             if verdict:
-                return decide(*verdict)
+                return verdict
+    return None
+
+
+def main():
+    data = json.loads(RAW)
+    command = (data.get("tool_input") or {}).get("command") or ""
+    verdict = judge(command, resolve(data.get("cwd") or os.getcwd(), "."), {})
+    if verdict:
+        decide(*verdict)
 
 
 if __name__ == "__main__":

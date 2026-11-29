@@ -40,6 +40,26 @@ GUARD_CASES = [  # (name, command, fixture dir, expected decision or None)
     ("db:check", "bun run db:check", REMOTE, None),
     ("inline env stays in its segment",
      "DATABASE_URL=postgres://localhost/x npx prisma migrate deploy; npx prisma migrate deploy", REMOTE, "deny"),
+    # Re-review findings on PR #11.
+    ("yarn runs a tool", "yarn prisma migrate deploy", REMOTE, "deny"),
+    ("pnpm runs a tool", "pnpm drizzle-kit push", REMOTE, "deny"),
+    ("yarn typeorm", "yarn typeorm migration:run", REMOTE, "deny"),
+    ("yarn sequelize", "yarn sequelize db:migrate", REMOTE, "deny"),
+    ("npm exec", "npm exec prisma migrate deploy", REMOTE, "deny"),
+    ("pnpm dlx", "pnpm dlx prisma db push", REMOTE, "deny"),
+    ("yarn supabase", "yarn supabase db push", "local", "deny"),
+    ("yarn tool, read-only", "yarn prisma generate", REMOTE, None),
+    ("timeout wrapper", "timeout 120 npx prisma migrate deploy", REMOTE, "deny"),
+    ("time wrapper", "time npx prisma migrate deploy", REMOTE, "deny"),
+    ("nohup wrapper", "nohup npx prisma migrate deploy", REMOTE, "deny"),
+    ("dotenv wrapper", "dotenv -- prisma migrate deploy", REMOTE, "deny"),
+    ("dotenv other file asks", "dotenv -e .env.production -- prisma migrate deploy", "local", "ask"),
+    ("bash -c", 'bash -c "npx prisma migrate deploy"', REMOTE, "deny"),
+    ("eval", 'eval "npx prisma migrate deploy"', REMOTE, "deny"),
+    ("quoted $() asks", 'echo "$(npx prisma migrate deploy)"', "local", "ask"),
+    ("backticks ask", "echo `npx prisma migrate deploy`", "local", "ask"),
+    ("checkout -- file then commit", "git checkout -- README.md && git commit -m x", "master", "deny"),
+    ("checkout a branch then commit", "git checkout feat/x && git commit -m x", "master", None),
 ]
 
 

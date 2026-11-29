@@ -87,6 +87,8 @@ get a hook that enforces them, because markdown alone doesn't guarantee them:
   can't resolve the host. It shows only the host.
 - `hooks/stop-check.py` (Stop) notices a feature branch left with uncommitted changes or unpushed commits. It starts in
   observe mode: it logs to `~/.claude/hooks/famiglia/stop-observe.jsonl` and never blocks.
+- Both are best effort, a tripwire and not a sandbox; the real protection stays in `rules.md` and local-only
+  database credentials.
 
 Steps:
 
