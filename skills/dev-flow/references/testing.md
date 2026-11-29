@@ -23,6 +23,7 @@ A new test library, Testcontainers or a mutation tool is a new dependency and ne
   and literal outputs is fine.
 - **Wide input space** (parsers, formatters, money and date math): add a property-based test if the repo has the
   library. Mutation testing is for critical modules, run now and then, not on every change.
+- **A new test counts only after you have seen it fail.** Revert the fix once (or plant the defect), see red, restore.
 - **User flows**: a test file for the repo's e2e runner (e.g. Playwright) that runs headless in CI. A browser driven by
   an MCP tool is for exploring and checking a flow, not the test itself.
 

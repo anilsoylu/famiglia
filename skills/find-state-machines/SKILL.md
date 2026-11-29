@@ -12,6 +12,9 @@ description: Find implicit state machines, where one lifecycle's state, transiti
 3. Prioritize confirmed bugs by impact and group related fixes into issues.
 4. Fix them with regression tests and keep the document updated.
 
+Label each check's result exhaustive or bounded, and replay any counterexample against the real code before calling it
+a bug.
+
 ## If something fails
 
 | Failure | Fix |
