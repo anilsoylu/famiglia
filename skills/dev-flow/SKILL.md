@@ -5,8 +5,9 @@ description: >-
   gate, merge through /cpr, and the production-readiness audit at the end. For "the usual flow", "what's next", "the
   feature is done", "is it production ready", "what if the server dies / how does it scale". A single narrow ask
   goes to its own skill.
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-stage.sh)
 metadata:
-  version: 0.1.0
+  version: 0.2.0
 ---
 
 # Dev flow
@@ -18,7 +19,16 @@ Running the full audit on every commit wastes hours. Skipping the gate lets prob
 
 ## 1. Find the stage
 
-Read the situation before asking: the user's words, `git status`, `git diff --stat`, the branch, whether a PR exists.
+Read the situation before asking: the user's words first, then the repo signals. `scripts/detect-stage.sh` collects
+the repo signals (branch, working tree, diff size, commits ahead of the default branch, the branch's PR) and names the
+stage they point to on its `repo-hint:` line. If a `DEV-FLOW-STAGE` block appears below, use it. Otherwise run
+`bash <this skill's folder>/scripts/detect-stage.sh` from the project directory and use its output.
+
+!`bash ${CLAUDE_SKILL_DIR}/scripts/detect-stage.sh || true`
+
+The user's words beat `repo-hint:`. The hint can't know whether the gate already passed, so a clean branch that is
+ahead goes to **merge** only when the gate ran; otherwise it goes to **commit** first. A `pr: unknown` line means gh
+wasn't available; don't treat it as "no PR".
 
 | Signal | Stage |
 |---|---|

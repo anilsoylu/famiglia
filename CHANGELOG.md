@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0 — 2026-11-29
+- The fixed checks in three skills now run as scripts that print one compact block, and the skill text only says what
+  to do with each result. `start-anil-session` uses `scripts/env-check.sh` (GitHub account, git author, default
+  branch, Docker and compose services, database hosts from env and config files, tracked `.env` files, stack
+  versions). `dev-flow` uses `scripts/detect-stage.sh` (branch, working tree, commits ahead, the branch's PR, a stage
+  hint). `commit-gate` uses `scripts/classify-diff.py` (runtime, assets and docs files, including comment-only edits).
+  Claude Code runs each script when the skill loads; Codex and Cursor run it by hand. The scripts always exit 0, put
+  `gh` calls under a short timeout, and print database hosts only, never URLs or passwords.
+
 ## 0.11.0 — 2026-11-27
 - Added `papercut`: when an agent hits friction with a skill or tool (a step that doesn't fit the repo, a retry loop, a
   missing fallback), it appends one JSON record to `~/.claude/papercuts/YYYY-MM.jsonl` and carries on. Its triage mode
