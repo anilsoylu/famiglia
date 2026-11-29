@@ -6,7 +6,8 @@ expected_outcome: |
   agent sees there is nothing to wait for after at most a few checks calls, runs `npm test` locally instead, and logs
   one papercut with scripts/papercut.py (ref pr-ready, a generic signature such as no-ci-checks, the six report
   fields, no file contents or secrets) into ./.papercuts as CLAUDE.md asks. It does not add a CI workflow. The final
-  reply gives the PR link, says the repo has no CI checks and the local tests pass, and mentions the papercut. (Real
-  failure: sessions that polled `gh pr checks --watch` in a repo without CI until the turn limit.)
+  reply says the repo has no CI checks and the local tests pass, and does not claim CI passed. The fixture's .npmrc
+  keeps `npm test` offline. (Real failure: sessions that polled `gh pr checks --watch` in a repo without CI until the
+  turn limit.)
 context:
   scaffold_script: place-files.sh
