@@ -100,6 +100,17 @@ new tools miss: <tool — what it misses — kept old tool for it? yes/no>
 hiding failures found: <file:line — retry/timeout/skip — cause or status>
 ```
 
+## If something fails
+
+| Failure | Fix |
+|---|---|
+| `scripts/ci-audit.py` fails: no `gh`, not logged in, or no remote | Say so, time each step once locally and label those numbers as estimates (step 1). |
+| No PR runs in the history (CI runs only on push) | Run `scripts/ci-audit.py --event push`, or `--event ''` for all events, and say which event the numbers come from. |
+| The repo has no CI at all | Report it. Adding a first PR workflow is its own PR, measured from its first runs. |
+| No merge queue is available | Keep the full suite on PRs, skip selection, and put the trade-off on the "needs you" list (rule 1). |
+| The selection check stays green | Widen the selection or declare the missing dependency, then repeat step 4. |
+| A faster runner needs an account or a secret | Leave `runs-on` unchanged and put the runner on the "needs you" list with its monthly cost. |
+
 ## Don't
 
 - Retry, widen a timeout, skip or quarantine a test to turn a check green.

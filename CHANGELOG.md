@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 — 2026-11-29
+- `check-refs.py` now lints our own skills (not vendored ones): numbered steps, an `## If something fails` table,
+  a description of at most 60 words, and a SKILL.md under 500 lines.
+- Added an `## If something fails` table to `ci-speed`, `find-state-machines`, `optimize`, `product-growth-audit`,
+  `review`, `seo-agency` and `suck-codebase`. `find-state-machines` now lists its work as numbered steps.
+
 ## 0.12.0 — 2026-11-29
 - The fixed checks in three skills now run as scripts that print one compact block, and the skill text only says what
   to do with each result. `start-anil-session` uses `scripts/env-check.sh` (GitHub account, git author, default

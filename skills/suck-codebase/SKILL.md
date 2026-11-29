@@ -182,3 +182,14 @@ Then with the fixes:
   - Every action handler has to call `track()` by hand, and some don't.
   - `ui/toolbar.test.tsx` and `ui/menu.test.tsx` test the same actions separately.
 ```
+
+## If something fails
+
+| Failure | Fix |
+|---|---|
+| Build, typecheck or tests already fail before you start | Record them in the baseline as not yours, and leave them out of the refactor. |
+| The code you'll touch has no tests | Write characterization tests or output snapshots first (step 1.5). |
+| Tests fail after a fix commit | Revert that commit and redo the fix in smaller steps. |
+| A fix needs a fixed contract to change | Stop and ask the user. |
+| The codebase doesn't fit in context | Script a skeleton without function bodies and have subagents summarize the parts (Tips). |
+| A subagent finding doesn't hold up when you check it | Drop it and log why. |

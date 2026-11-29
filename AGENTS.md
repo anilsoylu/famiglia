@@ -48,7 +48,9 @@ claude plugin eval . --model claude-opus-5-5 --scaffold --trust-plugin --allow-t
 
 ## Before you commit
 
-Run `sync-vendor.py --check`, `check-refs.py` and `sync-readme.py --check`. Add a `CHANGELOG.md` line for any change in
+Run `sync-vendor.py --check`, `check-refs.py` and `sync-readme.py --check`. For our own skills, `check-refs.py` also
+requires numbered steps, an `## If something fails` failure → fix table, a description of at most 60 words and a
+SKILL.md under 500 lines. Add a `CHANGELOG.md` line for any change in
 behavior. Keep the version the same in all four manifests.
 
 ## Writing style

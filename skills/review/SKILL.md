@@ -58,6 +58,17 @@ steps below paste the sha and use `Write`. **`<skill-dir>`** is the folder holdi
 Record the model, the effort and the agent type beside the findings. Change the contract and an
 unpinned count cannot tell you whether the diff moved or the judge did.
 
+## If something fails
+
+| Failure | Fix |
+|---|---|
+| `git merge-base` fails: no `origin/<default-branch>` | `git fetch origin`. With no remote, use the local default branch. |
+| `review-tier.mjs` can't run (no `node`) | Choose the tier by hand from the diff's size and touched paths, and say the script didn't run. |
+| The diff is too large to paste into the prompt | Stop and ask the user to split the branch. Never hand the reviewer a summary instead of the diff. |
+| `review-lint.mjs` flags a path that is not in the diff | Drop or downgrade that finding yourself. It never goes back to the reviewer. |
+| The verifier is red after the fork's fix | Give the fork the failing output and have it fix that. Nothing re-reviews. |
+| The repo has no verifier | Run what exists (build, typecheck) and write in the PR body that the change has no automated check. |
+
 ## Why one pass
 
 A reviewer asked for findings returns findings, so a second review of the same tree produces

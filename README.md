@@ -194,7 +194,7 @@ Every hand-off has a fallback, so a skill still works when you install it alone.
 
 | Skill | What it does | From |
 |---|---|---|
-| [product-growth-audit](skills/product-growth-audit/) | Read-only, evidence-first audit of a live app or SaaS that finds what holds back activation, retention, engagement and paid conversion, sizes how… | famiglia |
+| [product-growth-audit](skills/product-growth-audit/) | Read-only, evidence-first growth audit of a live app or SaaS: finds what holds back activation, retention and paid conversion, sizes the upside, and… | famiglia |
 | [cro](skills/cro/) | When the user wants to optimize, improve, or increase conversions on any marketing page or form — including homepage, landing pages, pricing pages,… | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) |
 | [analytics](skills/analytics/) | When the user wants to set up, improve, or audit analytics tracking and measurement. | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) |
 | [lead-magnets](skills/lead-magnets/) | When the user wants to create, plan, or optimize a lead magnet for email capture or lead generation. | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) |
