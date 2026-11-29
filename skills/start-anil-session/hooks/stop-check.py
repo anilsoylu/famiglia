@@ -38,7 +38,7 @@ def unfinished(cwd):
         if ahead not in ("", "0"):
             keys.append("unpushed")
             text.append(f"{ahead} unpushed commit(s)")
-    else:
+    elif not git(root, "config", f"branch.{branch}.merge"):  # an upstream that is gone was merged and deleted
         base = next((b for b in (f"origin/{default}", default, "origin/main", "origin/master", "main", "master")
                      if b and git(root, "rev-parse", "--verify", "-q", b)), None)
         ahead = base and git(root, "rev-list", "--count", f"{base}..HEAD")
@@ -50,11 +50,21 @@ def unfinished(cwd):
 
 def report():
     try:
-        rows = [json.loads(line) for line in LOG.read_text().splitlines() if line.strip()]
+        lines = [line for line in LOG.read_text(errors="replace").splitlines() if line.strip()]
     except OSError:
         print(f"No observe log yet: {LOG}")
         return
+    rows = []
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
     print(f"stops flagged: {len(rows)} ({LOG})")
+    if len(rows) < len(lines):
+        print(f"skipped {len(lines) - len(rows)} unreadable line(s)")
     for title, counts in (("by reason", Counter(k for r in rows for k in r.get("reason", "").split("+"))),
                           ("by repo", Counter(r.get("repo", "?") for r in rows))):
         print(f"{title}:")

@@ -2,18 +2,39 @@
 """PreToolUse hook (Bash) that enforces two rules from rules.md that markdown alone can't guarantee.
 
 - `git commit` on the repo's default branch is denied.
-- Migration, seed and schema-push commands are denied unless the database host is local: `localhost`, `127.0.0.1`,
-  `::1` or a docker-compose service name. The reason names only the host, never the URL or a password.
+- Migration, seed and schema-push commands are denied when the database host is remote, allowed when it is local
+  (`localhost`, `127.0.0.1`, `::1` or a docker-compose service name) and left to the user (ask) when it can't be
+  resolved. The reason names only the host, never the URL or a password.
 
-Reads the hook JSON on stdin. Prints a deny decision on stdout or nothing (no decision). Always exits 0, so a bug here
+The command is split into segments on `&&`, `||`, `;`, `|`, `&`, parentheses and newlines, after heredoc bodies are
+removed. Each segment is judged by its command word only (after `KEY=val` prefixes and wrappers such as `npx`), so a
+grep pattern or a commit message that mentions a migration is not a migration.
+
+Reads the hook JSON on stdin. Prints a decision on stdout or nothing (no decision). Always exits 0, so a bug here
 never breaks the session; when unsure, it allows.
 
 Usage (from ~/.claude/settings.json): python3 ~/.claude/hooks/famiglia/guard.py
 """
 import re, sys
 
-# Fast path: most Bash calls match nothing, so exit before the heavier imports (about 11 ms saved per call).
-FAST = re.compile(r"commit|migrat|seed|db[:\s]|push|alembic|schema:")
+# Command word -> pattern its arguments must match to count as a migration, seed or schema push.
+TOOLS = {
+    "prisma": r"\b(migrate (dev|deploy|reset)|db (push|seed|execute))\b",
+    "drizzle-kit": r"^(push|migrate)\b",
+    "alembic": r"\b(upgrade|downgrade)\b",
+    "rails": r"\bdb:(migrate|seed|setup|reset|rollback|drop|schema:load|prepare)\b",
+    "rake": r"\bdb:(migrate|seed|setup|reset|rollback|drop|schema:load|prepare)\b",
+    "knex": r"\b(migrate:(latest|up|down|rollback)|seed:run)\b",
+    "sequelize": r"\bdb:(migrate|seed)",
+    "typeorm": r"\b(migration:(run|revert)|schema:(sync|drop))\b",  # also typeorm-ts-node-*
+    "manage.py": r"^(migrate|loaddata|flush)\b",
+    "django-admin": r"^(migrate|loaddata|flush)\b",
+    "supabase": r"^db (push|reset)\b",
+}
+SCRIPT_WORDS = ("migrat", "seed", "push", "reset", "drop", "flush")  # package.json script names that touch the DB
+
+# Fast path: most Bash calls match nothing, so exit before the heavier imports. Built from the matcher's own keywords.
+FAST = re.compile("|".join(map(re.escape, ("commit", *TOOLS, *SCRIPT_WORDS))))
 RAW = sys.stdin.buffer.read().decode(errors="replace") if __name__ == "__main__" else ""
 if __name__ == "__main__" and not FAST.search(RAW):
     sys.exit(0)
@@ -22,24 +43,19 @@ import json, os, shlex, subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
 
-SPLIT = re.compile(r"&&|\|\||[;|&\n]")
+SEPARATORS = ";&|()\n"
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-MIGRATION = re.compile(
-    r"\bprisma\s+(migrate\s+(dev|deploy|reset)|db\s+(push|seed|execute))\b"
-    r"|\bdrizzle-kit\s+(push|migrate)\b"
-    r"|\balembic\b.*\b(upgrade|downgrade)\b"
-    r"|\b(rails|rake)\s+db:(migrate|seed|setup|reset|rollback|drop|schema:load|prepare)\b"
-    r"|\bknex\b.*\b(migrate:(latest|up|down|rollback)|seed:run)\b"
-    r"|\bsequelize(-cli)?\b.*\bdb:(migrate|seed)"
-    r"|\btypeorm[\w-]*\b.*\b(migration:(run|revert)|schema:(sync|drop))\b"
-    r"|\bmanage\.py\s+(migrate|loaddata|flush)\b"
-    r"|\bsupabase\s+db\s+(push|reset)\b")
-SCRIPT = re.compile(r"\b(npm|pnpm|yarn|bun)\s+(?:(run|run-script)\s+)?([\w:.-]+)")
+HEREDOC = re.compile(r"(?<!<)<<-?\s*\\?(['\"]?)([A-Za-z_][\w.-]*)\1")
+ARITH = re.compile(r"\$\(\(.*?\)\)")
+WRAPPERS = {"npx", "bunx", "env", "sudo", "python", "python3"}
+WRAPPER_PAIRS = {("pnpm", "exec"), ("bundle", "exec"), ("uv", "run"), ("poetry", "run")}
+PACKAGE_MANAGERS = {"npm", "pnpm", "yarn", "bun"}
+VALUE_OPTIONS = {"--filter", "-F", "-w", "--workspace", "-C", "--dir", "--prefix", "--cwd", "workspace"}
 DB_KEYS = ("DATABASE_URL", "POSTGRES_URL", "DB_HOST")
 LOCAL = {"localhost", "127.0.0.1", "::1"}
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 REASON_BRANCH = "Commit on a feature branch; rules.md: never on the default branch."
-REASON_DB = "rules.md: migrations run against local Docker only; ask the user."
+REASON_DB = "rules.md: migrations run against local Docker only."
 
 
 def git(cwd, *args):
@@ -47,26 +63,68 @@ def git(cwd, *args):
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def deny(reason):
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+def decide(decision, reason):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision,
                                              "permissionDecisionReason": reason}}))
-
-
-def tokens(segment):
-    try:
-        return shlex.split(segment.strip().strip("()"))
-    except ValueError:
-        return segment.split()
 
 
 def resolve(base, path):
     return (Path(base) / os.path.expanduser(path)).resolve() if base else None
 
 
-def default_branch_commit(cwd, words):
-    """Directory of a `git commit` that would land on the default branch, else None."""
-    if not cwd or not words or Path(words[0]).name != "git":
-        return None
+def strip_heredocs(command):
+    """The command without heredoc bodies: their lines are text, not commands."""
+    out, pending = [], []
+    for line in command.split("\n"):
+        if pending:
+            if line.strip() == pending[0]:
+                pending.pop(0)
+            continue
+        line = ARITH.sub("", line)  # `$((1<<2))` is a shift, not a heredoc
+        pending = [m.group(2) for m in HEREDOC.finditer(line)]
+        out.append(line)
+    return "\n".join(out)
+
+
+def segments(command):
+    """Word lists of the simple commands in `command`, quotes respected."""
+    text = strip_heredocs(command.replace("\\\n", " "))
+    lex = shlex.shlex(text, posix=True, punctuation_chars=SEPARATORS)
+    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    try:
+        words = list(lex)
+    except ValueError:  # unbalanced quotes: fall back to a plain split
+        words = re.sub(r"[;&|()\n]+", " ; ", text).split()
+    segment = []
+    for w in words:
+        if w and all(c in SEPARATORS for c in w):
+            yield segment
+            segment = []
+        else:
+            segment.append(w)
+    yield segment
+
+
+def command_words(words, env):
+    """`words` from the command word on; leading `KEY=val` go into `env`, wrappers and their flags are dropped."""
+    i, wrapped = 0, False
+    while i < len(words):
+        w = words[i]
+        if ASSIGN.match(w):
+            k, v = w.split("=", 1)
+            env[k] = v
+        elif tuple(words[i:i + 2]) in WRAPPER_PAIRS:
+            i, wrapped = i + 1, True
+        elif w in WRAPPERS:
+            wrapped = True
+        elif not (wrapped and w.startswith("-")):
+            break
+        i += 1
+    return words[i:]
+
+
+def git_target(cwd, words):
+    """(directory, subcommand) of a git command, or (None, None) for an unusual layout."""
     i = 1
     while i < len(words) and words[i].startswith("-"):
         if words[i] == "-C" and i + 1 < len(words):
@@ -74,26 +132,45 @@ def default_branch_commit(cwd, words):
         elif words[i] == "-c":
             i += 2
         elif words[i].startswith(("--git-dir", "--work-tree")):
-            return None  # unusual layout: allow
+            return None, None
         else:
             i += 1
-    if i >= len(words) or words[i] != "commit" or not Path(cwd).is_dir():
-        return None
+    return cwd, words[i] if i < len(words) else None
+
+
+def on_default_branch(cwd):
+    if not cwd or not Path(cwd).is_dir():
+        return False
     branch = git(cwd, "symbolic-ref", "--short", "HEAD")
     if not branch or not git(cwd, "rev-parse", "--verify", "-q", "HEAD"):
-        return None  # detached HEAD or the repo's first commit
+        return False  # detached HEAD or the repo's first commit
     default = git(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").removeprefix("origin/")
-    return cwd if branch == default or not default and branch in ("main", "master") else None
+    return branch == default or not default and branch in ("main", "master")
 
 
-def is_migration(segment):
-    if MIGRATION.search(segment):
-        return True
-    m = SCRIPT.search(segment)
-    if not m or m.group(1) == "npm" and not m.group(2):
-        return False
-    name = m.group(3)
-    return bool(re.search(r"migrat|seed", name) or name.startswith("db:"))
+def script_name(words):
+    """The package.json script a package-manager command runs, or None."""
+    ran, i = False, 1
+    while i < len(words):
+        w = words[i]
+        if w in VALUE_OPTIONS:
+            i += 2
+            continue
+        if w in ("run", "run-script"):
+            ran = True
+        elif not w.startswith("-"):
+            return w if ran or words[0] != "npm" else None
+        i += 1
+    return None
+
+
+def is_migration(words):
+    name = Path(words[0]).name
+    if name in PACKAGE_MANAGERS:
+        script = script_name(words) or ""
+        return any(k in script for k in SCRIPT_WORDS)
+    pattern = TOOLS.get("typeorm" if name.startswith("typeorm") else name.removesuffix("-cli"))
+    return bool(pattern and re.search(pattern, " ".join(words[1:])))
 
 
 def env_value(cwd):
@@ -152,20 +229,20 @@ def compose_services(cwd):
     return names
 
 
-def check_db(cwd, segment, inline):
-    words = tokens(segment)
-    if re.search(r"\bsupabase\s+db\b", segment):
+def check_db(cwd, words, env):
+    """(decision, reason) for a migration command, or None to allow it."""
+    if Path(words[0]).name == "supabase":
         if "--local" in words:
             return None
         url = next((w.split("=", 1)[1] for w in words if w.startswith("--db-url=")), None)
         if url is None and "--db-url" in words and words.index("--db-url") + 1 < len(words):
             url = words[words.index("--db-url") + 1]
         if url is None:
-            return f"Target is the linked Supabase project, not local Docker. {REASON_DB}"
+            return "deny", f"Target is the linked Supabase project, not local Docker. {REASON_DB}"
         key, value = "DATABASE_URL", url
     else:
-        key = next((k for k in DB_KEYS if k in inline), None)
-        value = inline.get(key)
+        key = next((k for k in DB_KEYS if k in env), None)
+        value = env.get(key)
         if key is None:
             key = next((k for k in DB_KEYS if os.environ.get(k)), None)
             value = os.environ.get(key) if key else None
@@ -175,34 +252,36 @@ def check_db(cwd, segment, inline):
     if local_file or host and (host.lower() in LOCAL or cwd and host in compose_services(cwd)):
         return None
     if not host:
-        return f"Could not resolve the database host ({key or 'no DATABASE_URL'}). {REASON_DB}"
-    return f"Database host '{host}' is not local Docker. {REASON_DB}"
+        return "ask", f"Could not resolve the database host ({key or 'no DATABASE_URL'}). {REASON_DB}"
+    return "deny", f"Database host '{host}' is not local Docker. {REASON_DB} Ask the user."
 
 
 def main():
     data = json.loads(RAW)
     command = (data.get("tool_input") or {}).get("command") or ""
     cwd = resolve(data.get("cwd") or os.getcwd(), ".")
-    inline = {}
-    for segment in SPLIT.split(command):
-        words = tokens(segment)
-        while words and (ASSIGN.match(words[0]) or words[0] in ("env", "export")):
-            if ASSIGN.match(words[0]) and words[0].split("=", 1)[0] in DB_KEYS:
-                k, v = words[0].split("=", 1)
-                inline[k] = v
-            words = words[1:]
-        if words and words[0] == "cd":
+    exported, switched = {}, False
+    for segment in segments(command):
+        env = dict(exported)  # inline `KEY=val` applies to its own segment only
+        words = command_words(segment, env)
+        if not words:
+            continue
+        name = Path(words[0]).name
+        if name == "export":
+            command_words(words[1:], exported)
+        elif name == "cd":
             target = words[1] if len(words) > 1 else "~"
             cwd = None if target == "-" else resolve(cwd, target)
-            continue
-        if default_branch_commit(cwd, words):
-            return deny(REASON_BRANCH)
-        if is_migration(segment):
-            reason = check_db(cwd, segment, inline)
-            if reason:
-                return deny(reason)
-        if "<<" in segment:
-            return  # a heredoc body follows: its lines are text, not commands
+        elif name == "git":
+            where, sub = git_target(cwd, words)
+            if sub in ("checkout", "switch"):
+                switched = True  # the branch at commit time is unknown
+            elif sub == "commit" and not switched and on_default_branch(where):
+                return decide("deny", REASON_BRANCH)
+        elif is_migration(words):
+            verdict = check_db(cwd, words, env)
+            if verdict:
+                return decide(*verdict)
 
 
 if __name__ == "__main__":

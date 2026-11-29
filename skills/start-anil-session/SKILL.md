@@ -83,7 +83,8 @@ Claude Code only; other agents skip this step and the report says hooks are Clau
 get a hook that enforces them, because markdown alone doesn't guarantee them:
 
 - `hooks/guard.py` (PreToolUse, Bash) denies `git commit` on the default branch, and migration, seed or schema-push
-  commands whose database host isn't `localhost`, `127.0.0.1`, `::1` or a compose service. It shows only the host.
+  commands whose database host isn't `localhost`, `127.0.0.1`, `::1` or a compose service, and asks the user when it
+  can't resolve the host. It shows only the host.
 - `hooks/stop-check.py` (Stop) notices a feature branch left with uncommitted changes or unpushed commits. It starts in
   observe mode: it logs to `~/.claude/hooks/famiglia/stop-observe.jsonl` and never blocks.
 
