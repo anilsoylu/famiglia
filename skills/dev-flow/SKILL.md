@@ -7,7 +7,7 @@ description: >-
   goes to its own skill.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-stage.sh)
 metadata:
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 # Dev flow
@@ -74,6 +74,44 @@ Every hand-off has a fallback, so the flow still works when someone installs onl
 | `/cpr` | clean the diff by hand, topical commits, `gh pr create`/`gh pr edit` with a body describing the whole change, print the PR link (the merge steps stay this stage's either way) |
 | `/security-audit` | `references/guardian/A-appsec-identity.md` + `references/guardian/E-http-api.md` + audit checklist sections B, C, D, F |
 | `/frontend-design`, `/ui-ux-pro-max`, `vercel-react-best-practices`, `vercel:*` | follow the repo's existing UI patterns |
+| `/code-review` | `/review`, or read the diff for bugs as in the `/review` row |
+| `/steward` | `gh pr checks --watch` in a background shell |
+
+## 4. Finish a unit of work
+
+When the user wants a finished unit shipped end to end, run these in order without asking between steps. Stop only on
+a blocker.
+
+1. **Gate**: `/commit-gate` (in a `worker` subagent when the project routes it there), only when the diff has runtime
+   code or scripts. A `BLOCKED` result is fixed before anything is committed.
+2. **Commit** with the project's git identity and an English Conventional Commit message.
+3. **PR**: `/cpr` (clean, then open or refresh the PR). The PR title and body pass `/no-tropes`.
+4. **Lead review**, only when code or scripts changed: run `/code-review medium` on the PR branch directly, with no
+   wrapper agent.
+   - Nothing worth fixing: list the remaining findings under `## Found while working` in the PR body, then merge.
+   - Findings to fix: post them as one PR comment (`gh pr comment`), fix them, push, and review only the fix commits,
+     not the whole PR again (a fresh review of the same tree always finds something new). At most two fix rounds;
+     findings left after that go to the user.
+   - Log each fixed finding as a papercut too, with `--ref` set to the skill that should have caught it
+     (`commit-gate`, `dev-flow` or `review`).
+5. **Merge**: no CI means no wait. With CI, wait with `gh pr checks --watch` in the background (or `/steward`), never
+   by polling in the main thread. Green CI and a clear review: `gh pr merge --squash --delete-branch`, then pull the
+   default branch. Red CI or open review threads: `/pr-ready` first.
+
+`/commit-gate` already reviews every code diff. Beyond that, run a full `/security-audit` (ask the user first, it is
+long) before a release, and when work touches authentication, authorization, payments, file uploads, secrets handling,
+or CI/deploy permissions.
+
+## 5. New stack: read the docs first
+
+Adding a library, framework or service, or changing a feature built on one, starts with research, because scaffold
+defaults are rarely the recommended integration. Do this in plan, before build.
+
+1. Find the installed (or to-be-installed) version from the lockfile or manifest.
+2. Read that project's `llms.txt` / `llms-full.txt` if it publishes one, otherwise the official docs for that version
+   (guides, migration notes, best practices). Run this research in a `researcher` subagent when one exists.
+3. Integrate the way the docs recommend for this project's setup (config, file layout, idioms), not the bare default.
+4. Mention the docs used in the PR description.
 
 ## If something fails
 
