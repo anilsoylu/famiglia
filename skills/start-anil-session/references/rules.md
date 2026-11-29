@@ -79,7 +79,13 @@ git/gh and run read-only commands.
 
 ## Finishing a task
 
-When a unit of work is finished, run `/dev-flow`: it gates code diffs, commits, opens the PR with `/cpr`, runs
-`/code-review medium` when code or scripts changed, and merges. Its docs-first steps cover a new library and its end
-stage the full security audit. Without the skill: commit, then `/cpr`, then `/code-review medium` for code changes,
-then `gh pr merge --squash --delete-branch`.
+When a unit of work is finished, run `/dev-flow`: it gates code diffs, commits, opens the PR with `/cpr`, runs a lead
+review when code or scripts changed, and merges. Its docs-first steps cover a new library and its end stage the full
+security audit. Without the skill: commit, then `/cpr`, then a lead review for code changes, then
+`gh pr merge --squash --delete-branch`.
+
+- Lead review effort follows risk: `node <review skill folder>/review-tier.mjs . <merge-base sha>` prints
+  `none|medium|high|xhigh`. `none` skips it; otherwise run `/code-review <tier>`. Escalate with a reason, never
+  downgrade, never pick `max` or `ultra` yourself. No `node` or no script: `medium`.
+- When `/start-anil-session` installed its Claude Code hooks, two rules are enforced, not just written: `git commit` on
+  the default branch and migrations against a non-local database are denied.

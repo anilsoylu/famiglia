@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0 — 2026-11-29
+- `start-anil-session` installs two Claude Code hooks (new step 4, after a dry run and one question) through
+  `scripts/install-hooks.py`, which copies them to `~/.claude/hooks/famiglia/` and adds their handlers to
+  `~/.claude/settings.json` idempotently, with a `.bak` first and `--dry-run` to preview.
+  - `hooks/guard.py` (PreToolUse, Bash) denies `git commit` on the default branch, and migration, seed and
+    schema-push commands (Prisma, Drizzle, Alembic, Rails, Knex, Sequelize, TypeORM, Django, Supabase, package
+    scripts) whose database host is not local or a compose service. The reason shows only the host.
+  - `hooks/stop-check.py` (Stop) flags a feature branch with uncommitted changes or unpushed commits. It starts in
+    observe mode (logs to `stop-observe.jsonl`, `--report` summarizes); `--enforce` blocks the stop once.
+- Lead review effort follows risk: `dev-flow` and the rules run `review-tier.mjs` from the `review` skill and then
+  `/code-review <tier>`, skipping on `none`. The tier may be escalated, never downgraded; `max` and `ultra` stay the
+  user's call. Without `node` or the script, the effort is `medium`.
+
 ## 0.14.0 — 2026-11-29
 - `start-anil-session` rules shrink from 131 to 84 lines, keeping only rules that hold every session. The finishing flow
   (gate, commit, PR, review, merge), the docs-first steps for a new stack and the full security audit trigger move into
