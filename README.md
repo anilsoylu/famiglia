@@ -107,8 +107,10 @@ dev-flow: one stage at a time
            vercel-react-best-practices, tests first for bug fixes
   review   inefficiency pass, /review, /simplify
   commit   commit-gate: perf → optimize → security-audit,
-           one go/no-go report, never commits
-  merge    /cpr (clean → pr-update), then green checks → merge
+           one go/no-go report, never commits; Markdown-only diffs skip it
+  merge    /cpr (clean → pr-update), then /code-review at the effort
+           review-tier.mjs picks (none skips it), CI waited on in the
+           background or skipped when there is none, then merge;
            pr-ready handles red CI and review threads
   end      production audit + security-audit
 
@@ -120,6 +122,30 @@ seo-agency: strategy → pages → links → technical → AI visibility → wee
 ```
 
 Every hand-off has a fallback, so a skill still works when you install it alone.
+
+### Hooks (Claude Code only)
+
+`start-anil-session` can install two hooks into `~/.claude/settings.json`. It shows a dry run and asks first, and it
+backs up the file before writing:
+
+- `guard.py` (PreToolUse on Bash) denies `git commit` on the default branch, and migration, seed or schema-push
+  commands whose database host is not local Docker. When it can't tell the host, it asks you. It is a tripwire, not a
+  sandbox: the real protection is keeping production credentials off your machine.
+- `stop-check.py` (Stop) notices unfinished work on a feature branch. It starts in observe mode and only logs;
+  `stop-check.py --report` summarizes the log, and adding `--enforce` to its handler makes it send the agent back once
+  with a pointer to `/dev-flow`.
+
+```bash
+python3 skills/start-anil-session/scripts/install-hooks.py --dry-run   # see what it adds
+python3 skills/start-anil-session/scripts/install-hooks.py             # install
+```
+
+### Feedback loop
+
+- `papercut` logs friction an agent hits with a skill or tool to `~/.claude/papercuts/`. `papercut triage` groups the
+  records and turns groups seen two or more times into eval cases.
+- `python3 scripts/skill-stats.py` reads local Claude Code transcripts and reports per-skill calls, who chose the skill
+  (you or the agent), context cost, errors, and the skills that never fired.
 
 ## Skills
 
@@ -211,7 +237,9 @@ Every hand-off has a fallback, so a skill still works when you install it alone.
 ## Contributing
 
 Issues and PRs are welcome. [AGENTS.md](AGENTS.md) explains the layout, the scripts and the evals. In short: edit our
-seven skills directly; never edit a bundled one, bump its pin in `vendor.json` instead.
+eleven skills directly; never edit a bundled one, bump its pin in `vendor.json` instead. `scripts/check-refs.py` lints
+our own skills: numbered steps, an `## If something fails` table, a description of at most 60 words, and a SKILL.md
+under 500 lines.
 
 ## Credits
 
