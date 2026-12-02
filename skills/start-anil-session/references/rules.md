@@ -102,5 +102,6 @@ security audit. Without the skill: commit, then `/cpr`, then a lead review for c
 - Lead review effort follows risk: `node <review skill folder>/review-tier.mjs . <merge-base sha>` prints
   `none|medium|high|xhigh`. `none` skips it; otherwise run `/code-review <tier>`. Escalate with a reason, never
   downgrade, never pick `max` or `ultra` yourself. No `node` or no script: `medium`.
-- When `/start-anil-session` installed its Claude Code hooks, two rules are enforced, not just written: `git commit` on
-  the default branch and migrations against a non-local database are denied.
+- When `/start-anil-session` installed its Claude Code hooks, three rules are enforced, not just written: `git commit`
+  on the default branch and migrations against a non-local database are denied, and a `git push` that forces, deletes
+  or mirrors asks the user.

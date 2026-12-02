@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
-"""PreToolUse hook (Bash) that enforces two rules from rules.md that markdown alone can't guarantee.
+"""PreToolUse hook (Bash) that enforces three rules from rules.md that markdown alone can't guarantee.
 
 - `git commit` on the repo's default branch is denied.
+- A `git push` that rewrites or deletes remote history (`--force`, `-f`, `--force-with-lease`, `--delete`, `-d`,
+  `--mirror`, `--prune`, any unambiguous abbreviation of those, a `+` or `:` refspec, or `-c` config that mirrors or
+  force-pushes) asks the user, wherever it sits, including inside `$(...)`. An allow rule such as `Bash(git push:*)`
+  matches these too, so the hook is what stops them.
+
+Every segment is judged and the strictest verdict wins: a deny later in the command beats an earlier ask. A push made
+history-rewriting in a separate step (`git config remote.x.mirror true`, `git remote add --mirror=push`,
+`--config-env`) is not caught.
 - Migration, seed and schema-push commands are denied when the database host is remote, allowed when it is local
   (`localhost`, `127.0.0.1`, `::1` or a docker-compose service name) and left to the user (ask) when it can't be
   resolved. The reason names only the host, never the URL or a password.
@@ -61,6 +69,11 @@ LOCAL = {"localhost", "127.0.0.1", "::1"}
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 REASON_BRANCH = "Commit on a feature branch; rules.md: never on the default branch."
 REASON_DB = "rules.md: migrations run against local Docker only."
+REASON_PUSH = "This push rewrites or deletes remote history; the user decides each one."
+PUSH_VALUE_OPTS = ("-o", "--push-option", "--repo", "--receive-pack", "--exec")  # these take the next argument
+# `-c remote.x.mirror` with no value is true, and so is any value but false/no/off/0 or empty.
+PUSH_CONFIG = re.compile(r"^remote\..+\.(mirror(=(?!(false|no|off|0+)?$).*)?$|push=[+:])", re.I)
+PUSH_LONG = ("--force", "--force-with-lease", "--force-if-includes", "--delete", "--mirror", "--prune")
 REASON_SUBST = f"A command substitution runs a migration; the guard can't tell where. {REASON_DB}"
 
 
@@ -210,14 +223,19 @@ def is_migration(words):
     return bool(pattern and re.search(pattern, " ".join(words[1:])))
 
 
-def substitution_migrates(segment):
-    """Whether a `$(...)` or backtick substitution left in `segment` (quoted or backticked) runs a migration."""
+def substitution_verdict(segment, cwd):
+    """An ask when a `$(...)` or backtick substitution in `segment` runs a migration or a history-rewriting push."""
     for m in SUBST.finditer(" ".join(segment)):
         for inner in segments(m.group(1) or m.group(2) or ""):
             words = command_words(inner, {})
-            if words and is_migration(tool_words(words)):
-                return True
-    return False
+            if not words:
+                continue
+            words = tool_words(words)
+            if is_migration(words):
+                return "ask", REASON_SUBST
+            if Path(words[0]).name == "git" and push_rewrites(words, git_target(cwd, words)[1]):
+                return "ask", REASON_PUSH
+    return None
 
 
 def env_value(cwd):
@@ -305,18 +323,50 @@ def check_db(cwd, words, env):
     return "deny", f"Database host '{host}' is not local Docker. {REASON_DB} Ask the user."
 
 
+def rewrites_remote(args):
+    """True when `git push` args force, delete, mirror or prune, including abbreviated long options and +/: refspecs."""
+    skip = False
+    for arg in args:
+        if skip or arg == "--":
+            skip = False
+            continue
+        name = arg.split("=", 1)[0]
+        if name in PUSH_VALUE_OPTS and "=" not in arg:
+            skip = True  # its value is the next argument
+        elif name.startswith("--"):
+            if len(name) > 2 and any(opt.startswith(name) for opt in PUSH_LONG):  # git accepts unique prefixes
+                return True
+        elif arg.startswith("-"):
+            flags, has_o, value = arg[1:].partition("o")  # `-o` takes the rest of the cluster as its value
+            if set(flags) & {"f", "d"}:
+                return True
+            skip = bool(has_o and not value)
+        elif arg.startswith(("+", ":")):
+            return True
+    return False
+
+
+def push_rewrites(words, sub):
+    """True for a `git push` that rewrites remote history through its arguments or `-c` config."""
+    if sub != "push":
+        return False
+    i = words.index("push")
+    config = [words[j + 1] for j in range(1, i - 1) if words[j] == "-c"]
+    return any(PUSH_CONFIG.match(c) for c in config) or rewrites_remote(words[i + 1:])
+
+
 def judge(command, cwd, exported, depth=0):
-    """(decision, reason) for the first segment of `command` that needs one, else None."""
-    switched = False
+    """The strictest verdict over all segments of `command`: the first deny, else the first ask, else None."""
+    switched, ask = False, None
     for segment in segments(command):
-        if substitution_migrates(segment):
-            return "ask", REASON_SUBST
+        ask = ask or substitution_verdict(segment, cwd)
         env = dict(exported)  # inline `KEY=val` applies to its own segment only
         words = command_words(segment, env)
         if not words:
             continue
         words = tool_words(words)
         name = Path(words[0]).name
+        verdict = None
         if name == "export":
             command_words(words[1:], exported)
         elif name == "cd":
@@ -325,19 +375,20 @@ def judge(command, cwd, exported, depth=0):
         elif name in SHELLS and "-c" in words[:-1] or name == "eval":
             inner = words[words.index("-c") + 1] if name in SHELLS else " ".join(words[1:])
             verdict = depth < 2 and judge(inner, cwd, env, depth + 1)
-            if verdict:
-                return verdict
         elif name == "git":
             where, sub = git_target(cwd, words)
             if sub in ("checkout", "switch"):
                 switched = switched or switches_branch(where, words[words.index(sub) + 1:])
             elif sub == "commit" and not switched and on_default_branch(where):
-                return "deny", REASON_BRANCH
+                verdict = "deny", REASON_BRANCH
+            elif push_rewrites(words, sub):
+                verdict = "ask", REASON_PUSH
         elif is_migration(words):
             verdict = check_db(cwd, words, env)
-            if verdict:
-                return verdict
-    return None
+        if verdict and verdict[0] == "deny":
+            return verdict
+        ask = ask or verdict or None
+    return ask
 
 
 def main():

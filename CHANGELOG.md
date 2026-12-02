@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.1 — 2026-12-02
+- `guard.py` asks the user before a `git push` that rewrites or deletes remote history: `--force`, `-f`,
+  `--force-with-lease`, `--force-if-includes`, `--delete`, `-d`, `--mirror`, `--prune`, a short flag cluster holding
+  `f` or `d`, or a `+` or `:` refspec, wherever it sits in the command. An allow rule such as `Bash(git push:*)`
+  matches these as well, and `deny` rules only match a flag placed first, so `git push origin x --force` used to run
+  without a prompt. Abbreviated long options (`--del`, `--force-w`), pushes inside `$(...)` or backticks, and `-c`
+  config that mirrors or force-pushes (`remote.<name>.mirror`, a `+` or `:` `remote.<name>.push`) ask too.
+- `guard.py` judges every segment and returns the strictest verdict, so a deny later in a command (a remote migration,
+  a commit on the default branch) is no longer hidden behind an earlier ask.
+
 ## 0.17.0 — 2026-12-02
 - New `writer` agent (`haiku`, `effort: medium`, no shell) writes PR titles and bodies, PR comments, changelog entries
   and release notes from facts in the brief, revised with `no-tropes` and `humanizer`. It returns text only; the main

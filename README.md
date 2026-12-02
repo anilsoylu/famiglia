@@ -129,7 +129,8 @@ Every hand-off has a fallback, so a skill still works when you install it alone.
 backs up the file before writing:
 
 - `guard.py` (PreToolUse on Bash) denies `git commit` on the default branch, and migration, seed or schema-push
-  commands whose database host is not local Docker. When it can't tell the host, it asks you. It is a tripwire, not a
+  commands whose database host is not local Docker. When it can't tell the host, it asks you. It also asks before a
+  `git push` that forces, deletes or mirrors, wherever the flag sits. It is a tripwire, not a
   sandbox: the real protection is keeping production credentials off your machine.
 - `stop-check.py` (Stop) notices unfinished work on a feature branch. It starts in observe mode and only logs;
   `stop-check.py --report` summarizes the log, and adding `--enforce` to its handler makes it send the agent back once
