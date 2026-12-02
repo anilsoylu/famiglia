@@ -6,14 +6,14 @@ project's `CLAUDE.md`, which `/kickoff` wires up.
 ## Language
 
 - Talk to the user in {{chat_language}}. Keep reports short, and label each claim measured, inferred or guessed.
-- Everything that lands in the repo is professional {{repo_language}}: code, comments, file and folder names, docs, commit
-  messages, PR titles and bodies, test names, log messages.
+- Everything that lands in the repo is professional {{repo_language}}: code, comments, file and folder names, docs,
+  commit messages, PR titles and bodies, test names, log messages.
 
 ## Git identity
 
 - Commits are authored as the GitHub user `{{github_user}}`. Before the first commit of a session, check that
-  `git config user.name` is `{{git_name}}` and `gh auth status` shows `{{github_user}}` as the active account
-  (`gh auth switch -u {{github_user}}` if not). No `Co-Authored-By` trailers.
+  `git config user.name` is `{{git_name}}`, `git config user.email` is `{{git_email}}`, and `gh auth status` shows
+  `{{github_user}}` as the active account (`gh auth switch -u {{github_user}}` if not). No `Co-Authored-By` trailers.
 - Work on a kebab-case feature branch (`feat/user-avatar-upload`), never on the default branch. Commit messages follow
   Conventional Commits in {{repo_language}} (`feat(auth): add refresh token rotation`).
 

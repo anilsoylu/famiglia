@@ -23,15 +23,16 @@ Your profile is `~/.config/kickoff/profile.json`: `chat_language`, `repo_languag
 `git_name`, `git_email`. It is per user, so ask once per machine.
 
 1. Run `python3 <this skill's folder>/scripts/profile.py show`.
-2. Output `needs-profile` (exit 2) means there is no profile yet. The `default-<key>:` lines hold detected values.
-   Ask the user one question per field, with the detected default as the first option (AskUserQuestion in Claude
-   Code; a plain question in other agents). Then run `profile.py set key=value ...` with the answers.
+2. Output `needs-profile` (exit 2) means the profile is missing or has empty fields. The `default-<key>:` lines list
+   only the missing fields, with detected values. Ask the user one question per listed field, with the detected
+   default as the first option (AskUserQuestion in Claude Code; a plain question in other agents). Then run
+   `profile.py set key=value ...` with the answers.
 3. Run `python3 <this skill's folder>/scripts/profile.py render`. It writes `~/.config/kickoff/rules.md` and prints
    `written` or `same`. Always run it, so a changed template or profile reaches the rules file.
 4. Read `~/.config/kickoff/rules.md`.
 
-To change the profile later, run `profile.py set key=value` (or delete `~/.config/kickoff/profile.json` to be asked again), then
-`/kickoff` again.
+To change the profile later, run `profile.py set key=value` (or delete `~/.config/kickoff/profile.json` to be asked
+again), then `/kickoff` again.
 
 ## 2. Find the project
 

@@ -6,7 +6,8 @@ Usage:
   profile.py set key=value ...            merge values into ~/.config/kickoff/profile.json
   profile.py render                       write ~/.config/kickoff/rules.md from references/rules.template.md
   profile.py migrate --root DIR [--dry-run]
-                                          swap old start-anil-session blocks in CLAUDE.md and AGENTS.md for the kickoff block
+                                          swap old start-anil-session blocks in CLAUDE.md and AGENTS.md
+                                          for the kickoff block
 
 The profile lives at a fixed path (not XDG) because CLAUDE.md imports need a literal path.
 """
@@ -69,15 +70,16 @@ def detect():
 
 def cmd_show(_args):
     data = load()
-    if data:
-        for key in KEYS:
-            if key in data:
-                print("%s: %s" % (key, data[key]))
+    for key in KEYS:
+        if data.get(key):
+            print("%s: %s" % (key, data[key]))
+    missing = [k for k in KEYS if not data.get(k)]
+    if not missing:
         return 0
-    print("needs-profile")
-    for key, value in detect().items():
-        print("default-%s: %s" % (key, value))
-    print("default-repo_language: %s" % DEFAULTS["repo_language"])
+    print("needs-profile")  # nothing saved yet, or some fields still empty: ask only for those
+    defaults = dict(DEFAULTS, **detect())
+    for key in missing:
+        print("default-%s: %s" % (key, defaults.get(key, "")))
     return 2
 
 
@@ -148,7 +150,7 @@ def cmd_migrate(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("show").set_defaults(fn=cmd_show)
     p = sub.add_parser("set")
