@@ -80,7 +80,7 @@ def open_work(cwd):
     return bool(root and git(root, "-c", "core.fsmonitor=false", "status", "--porcelain"))
 
 
-def context_hint(data, unfinished_work):
+def context_hint(data, has_open_work):
     """A one-line /clear or /compact suggestion the first time the context passes each step, else None."""
     transcript, session = data.get("transcript_path"), data.get("session_id", "?")
     tokens = context_tokens(transcript) if transcript else 0
@@ -103,7 +103,7 @@ def context_hint(data, unfinished_work):
     if not step:
         return None
     k = f"{tokens // 1000}k"
-    if unfinished_work:
+    if has_open_work():  # git status only runs when a hint will show
         return f"Context is {k} tokens and work is unfinished: /compact keeps the thread and cuts every message's cost."
     return f"Context is {k} tokens: /clear before an unrelated task. Every message resends the whole context."
 
@@ -141,7 +141,7 @@ def main():
     found = unfinished(data["cwd"])
     out = {}
     try:
-        hint = context_hint(data, bool(found) or open_work(data["cwd"]))
+        hint = context_hint(data, lambda: bool(found) or open_work(data["cwd"]))
     except Exception:
         hint = None
     if hint:

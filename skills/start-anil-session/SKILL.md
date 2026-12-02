@@ -71,7 +71,7 @@ one must be the same file. `rules.md` routes work to them.
   exist. Use a no-clobber copy such as `cp -n`.
 - Copy the `review` skill's reviewer file to `~/.claude/agents/reviewer.md` the same way. If the `review` skill is not
   installed, skip it and say so in the report.
-- Never overwrite or merge an existing file, even if it differs. The user's copy wins.
+- Never overwrite or merge an existing file without the user's yes, even if it differs. The user's copy wins.
 - Note which files you installed and which were already present, for the report. For a present file that differs from
   this skill's copy (`cmp -s`), say so in the report and offer to replace it; replace it only on the user's yes.
 
