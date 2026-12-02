@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0 — 2026-12-02
+- `start-anil-session` installs the agent roster into Codex and OpenCode through the new `scripts/install-agents.py`,
+  converting the Claude Code files rather than keeping copies. Model tiers come from each agent's `model:` field
+  (haiku = small, sonnet = medium, opus = large).
+  - Codex: `~/.codex/agents/<name>.toml`. Small agents use `gpt-6-luna`, the rest inherit the session's model. Codex
+    has no per-agent tool list, so read-only agents get a read-only line in their instructions.
+  - OpenCode: `~/.config/opencode/agents/<name>.md` with `mode: subagent` and a `permissions` list built from the
+    tools (deny all, then allow each tool's action, with OpenCode's own `.env` read rules). The first run asks the
+    user for a model per tier from `opencode models` and saves the choice.
+  - Cursor reads `~/.claude/agents/`, so it needs no step.
+- `rules.md` points Codex and OpenCode at the script instead of the main-thread fallback.
+
 ## 0.17.1 — 2026-12-02
 - `guard.py` asks the user before a `git push` that rewrites or deletes remote history: `--force`, `-f`,
   `--force-with-lease`, `--force-if-includes`, `--delete`, `-d`, `--mirror`, `--prune`, a short flag cluster holding
