@@ -38,18 +38,52 @@ def frontmatter(p: Path) -> dict:
     return out
 
 
+PLAIN_START = re.compile(r"""^[-?:,\[\]{}#&*!|>'"%@`]""")  # characters that can't start an unquoted YAML value
+
+
+def scalar_error(val: str, first: bool = True) -> str:
+    """Why a one-line frontmatter value won't parse as intended, or ''. Only the forms the skills use are accepted:
+    a full double- or single-quoted string, or plain text with no YAML indicators in it."""
+    if val[0] == '"':
+        return "" if re.fullmatch(r'"(?:[^"\\]|\\.)*"', val) else "double-quoted value with text after the closing quote"
+    if val[0] == "'":
+        return "" if re.fullmatch(r"'(?:[^']|'')*'", val) else "single-quoted value with text after the closing quote"
+    if first and PLAIN_START.match(val):
+        return f"unquoted value starts with {val[0]!r}; quote it"
+    if re.search(r":(\s|$)", val):
+        return "unquoted value has ':' before a space or line end, which YAML reads as a key; quote it or reword"
+    if re.search(r"\s#", val):
+        return "unquoted value has ' #', and YAML drops the rest of the line as a comment; quote it or reword"
+    return ""
+
+
 def yaml_errors(p: Path) -> list:
-    """Top-level frontmatter values a YAML parser rejects. A plain (unquoted) scalar can't hold ': ' or ' #', and
-    the skills CLI skips a skill whose frontmatter doesn't parse."""
-    m = re.match(r"^---\n(.*?)\n---\n", p.read_text(), re.S)
-    out = []
+    """Frontmatter lines that a YAML parser rejects or reads differently. The skills CLI skips a skill whose
+    frontmatter doesn't parse. Accepts top-level `key: value`, `key: >` or `|` blocks, and a nested mapping such as
+    `metadata:` with indented `key: value` lines. Anything else is reported."""
+    m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", p.read_text(), re.S)
+    out, key, style = [], None, None
     for line in (m.group(1).splitlines() if m else []):
-        key, sep, val = line.partition(": ")
-        val = val.strip()
-        if not sep or not re.match(r"^\w[\w-]*$", key) or not val or val[0] in "\"'>|[{&*!":
+        if not line.strip():
             continue
-        if ": " in val or val.endswith(":") or " #" in val:
-            out.append(f"frontmatter {key!r} has ': ' or ' #' in an unquoted value; quote it or reword")
+        indented = line[0] in " \t"
+        km = re.match(r"^\s*([A-Za-z_][\w-]*):(?:\s+(.*))?$", line)
+        if indented and style == "block":
+            continue  # block scalar text: anything goes
+        if indented and style == "plain":
+            err = scalar_error(line.strip(), first=False)  # continuation of a multi-line unquoted value
+        elif km and (not indented or style == "nested"):
+            val = (km.group(2) or "").strip()
+            if not indented:
+                key = km.group(1)
+                style = "nested" if not val else "block" if val[0] in ">|" else "plain" if val[0] not in "\"'" else "quoted"
+            if not val or val[0] in ">|":
+                continue
+            err = scalar_error(val)
+        else:
+            err = "line is not `key: value`"
+        if err:
+            out.append(f"frontmatter {key or line.strip()!r}: {err}")
     return out
 
 
