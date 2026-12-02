@@ -28,7 +28,7 @@ python3 scripts/sync-vendor.py            # re-copy vendored skills at their pin
 python3 scripts/sync-vendor.py --latest   # bump every ref to upstream HEAD, then sync
 python3 scripts/sync-vendor.py --check    # exit 1 if a vendored skill drifted from upstream
 python3 scripts/check-refs.py             # frontmatter + spec checks, every file a skill points to exists
-python3 scripts/sync-readme.py            # regenerate the README skill and credits tables (--check to verify)
+python3 scripts/sync-readme.py            # regenerate the skill and credits tables in docs/skills.md (--check to verify)
 python3 scripts/skill-stats.py            # per-skill usage, context cost and never-triggered skills from local transcripts
 python3 scripts/skill-stats.py --json > a.json; python3 scripts/skill-stats.py --events a.json b.json  # combine machines
 npx skills add . --list                   # what the Skills CLI sees

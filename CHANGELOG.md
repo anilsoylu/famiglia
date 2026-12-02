@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 — 2026-12-02
+- The repo is now `anilsoylu/famiglia-agent-skills` (old URLs redirect). The plugin and marketplace name stay `famiglia`.
+- README shortened to install, a short "Try it" table and a pointer to the rest. The skill list and credits moved to
+  `docs/skills.md`; how the skills fit together, hooks, the full "Use" tables and updating moved to `docs/guide.md`.
+- `scripts/sync-readme.py` now writes `docs/skills.md` instead of the README.
+
 ## 1.0.0 — 2026-12-02
 - `start-anil-session` is now `kickoff`, a skill for any user. It no longer hard-codes Turkish chat, the GitHub user
   `anilsoylu` or "Anil's rules".
