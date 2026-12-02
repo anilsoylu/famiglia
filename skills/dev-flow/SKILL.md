@@ -7,7 +7,7 @@ description: >-
   goes to its own skill.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-stage.sh)
 metadata:
-  version: 0.4.0
+  version: 0.5.0
 ---
 
 # Dev flow
@@ -85,7 +85,10 @@ a blocker.
 1. **Gate**: `/commit-gate` (in a `worker` subagent when the project routes it there), only when the diff has runtime
    code or scripts. A `BLOCKED` result is fixed before anything is committed.
 2. **Commit** with the project's git identity and an English Conventional Commit message.
-3. **PR**: `/cpr` (clean, then open or refresh the PR). The PR title and body pass `/no-tropes`.
+3. **PR**: brief the `writer` agent with the facts (what changed and why, measured numbers, test commands and
+   results), then run `/cpr` (clean, then open or refresh the PR) with its title and body instead of drafting new
+   ones. Without a `writer` agent, the title and body pass `/no-tropes`. Review summaries posted to the PR go through
+   `writer` the same way.
 4. **Lead review**, only when code or scripts changed. Pick the effort by risk: take the sha from
    `git merge-base origin/<default-branch> HEAD`, then run `node <review skill folder>/review-tier.mjs . <sha>` (it
    prints `none`, `medium`, `high` or `xhigh`). `none` skips the review. Otherwise run `/code-review <tier>` on the

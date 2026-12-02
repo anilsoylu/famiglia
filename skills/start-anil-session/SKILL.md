@@ -4,7 +4,7 @@ description: Start a work session in a project with Anil's rules (Turkish chat, 
 disable-model-invocation: true
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh)
 metadata:
-  version: 0.6.0
+  version: 0.7.0
 ---
 
 # Start Anil session
@@ -60,8 +60,8 @@ reference resolves only on Anil's machine and is ignored for other contributors.
 
 ## 3. Install the agents
 
-Claude Code only; other agents skip this step. The roster has six agents. The `references/agents/` folder next to this
-skill holds five of them (`worker`, `tester`, `explorer`, `reader`, `researcher`). The sixth, `reviewer`, comes from
+Claude Code only; other agents skip this step. The roster has seven agents. The `references/agents/` folder next to this
+skill holds six of them (`worker`, `tester`, `explorer`, `reader`, `researcher`, `writer`). The seventh, `reviewer`, comes from
 the sibling `review` skill: `<skills-dir>/review/reviewer.md` (for a Claude Code user install,
 `~/.claude/skills/review/reviewer.md`). `/review` spawns an agent named `reviewer` with that contract, so the installed
 one must be the same file. `rules.md` routes work to them.
