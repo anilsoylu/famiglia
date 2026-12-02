@@ -28,31 +28,55 @@ CODEX_MODELS = {"small": "gpt-6-luna", "medium": None, "large": None}  # None: i
 WRITE_TOOLS = {"Write", "Edit", "Bash"}
 OPENCODE_ACTIONS = {"Read": "read", "Grep": "grep", "Glob": "glob", "Write": "edit", "Edit": "edit", "Bash": "shell",
                     "WebFetch": "webfetch", "WebSearch": "websearch", "Skill": "skill"}
-READ_ONLY = "You are read-only: never create, edit or delete files, and run no command that changes state."
+READ_ONLY = ("Codex does not restrict your tools, so read-only is a rule you keep yourself: never create, edit or delete "
+             "files, and run no command that changes state. Where the text below says read-only is structural, read it "
+             "as this rule.")
+TOML_LITERAL = "'" * 3
 
 
 def parse(path):
-    """(frontmatter dict, body) of a Claude Code agent file."""
-    text = path.read_text()
-    _, head, body = text.split("---\n", 2)
-    meta = {}
+    """(frontmatter dict, body) of a Claude Code agent file: `key: value`, quoted values and block lists."""
+    text = path.read_text().replace("\r\n", "\n")
+    if not text.startswith("---\n") or "\n---\n" not in text[4:]:
+        raise SystemExit(f"error: {path} has no `---` frontmatter block")
+    head, body = text[4:].split("\n---\n", 1)
+    meta, last = {}, None
     for line in head.splitlines():
-        key, _, value = line.partition(":")
-        meta[key.strip()] = value.strip()
-    meta["tools"] = [t.strip() for t in meta.get("tools", "").split(",") if t.strip()]
+        item = line.strip()
+        if item.startswith("- ") and last:  # a block list item under the previous key
+            meta[last] = f"{meta[last]}, {item[2:]}".lstrip(", ")
+            continue
+        key, sep, value = line.partition(":")
+        if not sep or line[:1].isspace():
+            continue
+        last, value = key.strip(), value.strip()
+        if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        meta[last] = value
+    for field in ("name", "description"):
+        if not meta.get(field):
+            raise SystemExit(f"error: {path} frontmatter lacks `{field}`")
+    meta["tools"] = [t.strip() for t in meta.get("tools", "").strip("[]").split(",") if t.strip()]
     return meta, body.strip().replace("`CLAUDE.md`", "`AGENTS.md`")
+
+
+def toml_string(value):  # also a valid YAML double-quoted string
+    """A TOML basic string. JSON escapes are valid TOML, and ensure_ascii=False avoids surrogate-pair escapes."""
+    return json.dumps(value, ensure_ascii=False)
 
 
 def codex_file(meta, body):
     model = CODEX_MODELS[TIERS.get(meta.get("model"), "medium")]
     if not WRITE_TOOLS & set(meta["tools"]):
         body = f"{READ_ONLY}\n\n{body}"
-    lines = [f"name = {json.dumps(meta['name'])}", f"description = {json.dumps(meta['description'])}"]
+    if TOML_LITERAL in body:
+        raise SystemExit(f"error: the {meta['name']} body contains {TOML_LITERAL}, which ends a TOML literal string")
+    lines = [f"name = {toml_string(meta['name'])}", f"description = {toml_string(meta['description'])}"]
     if model:
-        lines.append(f"model = {json.dumps(model)}")
+        lines.append(f"model = {toml_string(model)}")
     if meta.get("effort"):
-        lines.append(f"model_reasoning_effort = {json.dumps(meta['effort'])}")
-    lines.append(f"developer_instructions = '''\n{body}\n'''")
+        lines.append(f"model_reasoning_effort = {toml_string(meta['effort'])}")
+    lines.append(f"developer_instructions = {TOML_LITERAL}\n{body}\n{TOML_LITERAL}")
     return "\n".join(lines) + "\n"
 
 
@@ -60,12 +84,12 @@ def opencode_file(meta, body, models):
     rules = [("*", "*", "deny")]  # last matching rule wins, so the broad deny goes first
     for action in dict.fromkeys(OPENCODE_ACTIONS[t] for t in meta["tools"] if t in OPENCODE_ACTIONS):
         rules.append((action, "*", "allow"))
-    if "read" in [r[0] for r in rules]:  # same .env handling as OpenCode's built-in agents
-        rules += [("read", "*.env", "ask"), ("read", "*.env.*", "ask"), ("read", "*.env.example", "allow")]
-    lines = ["---", f"description: {json.dumps(meta['description'])}", "mode: subagent"]
+    if "read" in [r[0] for r in rules]:  # like Claude's Read: outside the project too, with OpenCode's .env rules
+        rules += [("external_directory", "*", "allow"), ("read", "*.env", "ask"), ("read", "*.env.*", "ask"), ("read", "*.env.example", "allow")]
+    lines = ["---", f"description: {toml_string(meta["description"])}", "mode: subagent"]
     model = models.get(TIERS.get(meta.get("model"), "medium"))
     if model and model != "inherit":
-        lines.append(f"model: {json.dumps(model)}")
+        lines.append(f"model: {toml_string(model)}")
     lines.append("permissions:")
     lines += [f"  - {{action: {json.dumps(a)}, resource: {json.dumps(r)}, effect: {e}}}" for a, r, e in rules]
     return "\n".join(lines + ["---", "", body]) + "\n"
@@ -83,12 +107,19 @@ def main():
     if args.target == "codex":
         dest = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "agents"
         ext, models = "toml", None
+        if args.models:
+            print("note: --models applies to OpenCode only; Codex uses its own model map")
     else:
         config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "opencode"
         dest, ext = config / "agents", "md"
         saved = config / "famiglia-models.json"
         if args.models:
-            models = dict(pair.split("=", 1) for pair in args.models.split(","))
+            pairs = [pair.strip() for pair in args.models.split(",") if pair.strip()]
+            bad = [pair for pair in pairs if "=" not in pair]
+            if bad:
+                print(f"error: --models takes tier=ID pairs, got {', '.join(bad)}")
+                return 1
+            models = {k.strip(): v.strip() for k, v in (pair.split("=", 1) for pair in pairs)}
             missing = {"small", "medium", "large"} - models.keys()
             if missing:
                 print(f"error: --models lacks {', '.join(sorted(missing))}")
