@@ -55,12 +55,15 @@ more than the change itself.
 | Read known files | `reader` |
 | Docs and version research | `researcher` |
 | Independent review of a diff | `reviewer` |
+| PR titles and bodies, PR comments, changelog entries, release notes | `writer` |
 
 `/start-anil-session` installs these agents in `~/.claude/agents/`. If one is missing, fall back to `general-purpose`
-with `model: "sonnet"`.
+with `model: "sonnet"`. In a tool without these agents (Codex, OpenCode, Cursor), do the work in the main thread:
+keep each row's limits, such as no invented facts in outgoing prose, and skip the brief.
 
 - A brief names the goal, the files, the relevant rules and what "done" looks like, since the subagent sees nothing
-  else.
+  else. A `writer` brief carries the facts (what changed and why, numbers, commands and results); the main thread
+  posts the returned text with `gh`. Commit messages stay in the main thread.
 - Independent tasks run in parallel in one message. Two subagents never edit the same files at once; give overlapping
   writers `isolation: "worktree"`.
 - After a subagent finishes, read the diff (`git diff`) and check it against the brief. Its summary is a claim, not proof.

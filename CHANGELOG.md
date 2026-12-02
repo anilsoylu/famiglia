@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0 — 2026-12-02
+- New `writer` agent (`haiku`, `effort: medium`, no shell) writes PR titles and bodies, PR comments, changelog entries
+  and release notes from facts in the brief, revised with `no-tropes` and `humanizer`. It returns text only; the main
+  thread posts it. This keeps the writing skills (`humanizer` alone is about 32 KB) out of the main thread's context.
+- `start-anil-session` installs seven agents; `rules.md` routes outgoing prose to `writer`.
+- `dev-flow` drafts the PR title and body with `writer` before `/cpr` and passes them in.
+
 ## 0.16.0 — 2026-12-02
 Cuts token use. Measured over one week of local transcripts: subagents made 69% of tokens and ran 9x as many shell
 commands as the main thread, `worker` on Opus alone was 72% of subagent tokens, and the main thread's median context
