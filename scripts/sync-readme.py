@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Regenerate the skill and credits tables in README.md from each SKILL.md and vendor.json.
+"""Regenerate the skill and credits tables in docs/skills.md from each SKILL.md and vendor.json.
 
   scripts/sync-readme.py          rewrite the blocks between <!-- SKILLS:START/END --> and <!-- CREDITS:START/END -->
-  scripts/sync-readme.py --check  exit 1 if README.md is stale or a skill has no group below
+  scripts/sync-readme.py --check  exit 1 if docs/skills.md is stale or a skill has no group below
 
-A new skill must be added to GROUPS, so the README never lists it under the wrong heading.
+A new skill must be added to GROUPS, so docs/skills.md never lists it under the wrong heading.
 """
 import json, re, sys
 from pathlib import Path
@@ -53,7 +53,7 @@ def skills_block(cfg: dict) -> tuple[str, list]:
     lines = []
     for title, names in GROUPS.items():
         lines += [f"### {title}", "", "| Skill | What it does | From |", "|---|---|---|"]
-        lines += [f"| [{n}](skills/{n}/) | {summary(ROOT / 'skills' / n)} | {src.get(n, 'famiglia')} |"
+        lines += [f"| [{n}](../skills/{n}/) | {summary(ROOT / 'skills' / n)} | {src.get(n, 'famiglia')} |"
                   for n in names if n in have]
         lines.append("")
     return "\n".join(lines).rstrip() + "\n", problems
@@ -71,23 +71,23 @@ def credits_block(cfg: dict) -> str:
 def replace(text: str, tag: str, body: str) -> str:
     pat = re.compile(rf"(<!-- {tag}:START -->\n).*?(<!-- {tag}:END -->)", re.S)
     if not pat.search(text):
-        sys.exit(f"README.md has no <!-- {tag}:START --> / <!-- {tag}:END --> block")
+        sys.exit(f"docs/skills.md has no <!-- {tag}:START --> / <!-- {tag}:END --> block")
     return pat.sub(lambda m: m.group(1) + body + m.group(2), text)
 
 
 def main() -> int:
     cfg = json.loads((ROOT / "vendor.json").read_text())
-    readme = ROOT / "README.md"
+    doc = ROOT / "docs" / "skills.md"
     skills, problems = skills_block(cfg)
-    new = replace(replace(readme.read_text(), "SKILLS", skills), "CREDITS", credits_block(cfg))
+    new = replace(replace(doc.read_text(), "SKILLS", skills), "CREDITS", credits_block(cfg))
     for p in problems:
         print("FAIL", p)
     if "--check" in sys.argv:
-        stale = new != readme.read_text()
-        print("README.md is stale: run scripts/sync-readme.py" if stale else "README.md is up to date")
+        stale = new != doc.read_text()
+        print("docs/skills.md is stale: run scripts/sync-readme.py" if stale else "docs/skills.md is up to date")
         return 1 if stale or problems else 0
-    readme.write_text(new)
-    print(f"README.md synced ({len(problems)} problem(s))")
+    doc.write_text(new)
+    print(f"docs/skills.md synced ({len(problems)} problem(s))")
     return 1 if problems else 0
 
 
