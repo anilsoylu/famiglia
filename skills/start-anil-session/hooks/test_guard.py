@@ -117,7 +117,26 @@ def stop_cases(root):
     row = json.dumps({"repo": "r", "branch": "b", "reason": "unpushed"})
     log.write_text(f"{row}\nnot json\n{row}\n")
     out = run("stop-check.py", "", home, "--report")
-    return [gone, ("--report skips a corrupt line", "stops flagged: 2" in out and "skipped 1" in out)]
+    results = [gone, ("--report skips a corrupt line", "stops flagged: 2" in out and "skipped 1" in out)]
+
+    def hint(tokens, session, cwd):
+        t = root / f"{session}-{tokens}.jsonl"
+        usage = {"input_tokens": 10, "cache_read_input_tokens": tokens - 10, "cache_creation_input_tokens": 0}
+        t.write_text(json.dumps({"type": "user"}) + "\n" + json.dumps({"message": {"usage": usage}}) + "\n")
+        payload = {"cwd": str(cwd), "transcript_path": str(t), "session_id": session}
+        out = run("stop-check.py", json.dumps(payload), home)
+        return json.loads(out).get("systemMessage", "") if out else ""
+
+    sh(work, "git", "checkout", "-q", "-b", "feat/open")
+    sh(work, "git", "commit", "-q", "--allow-empty", "-m", "open")
+    sh(work, "git", "push", "-q", "-u", "origin", "feat/open")
+    sh(work, "git", "commit", "-q", "--allow-empty", "-m", "unpushed")
+    return results + [
+        ("small context stays quiet", hint(60_000, "s1", root / "master") == ""),
+        ("large context, finished work suggests /clear", "/clear" in hint(180_000, "s1", root / "master")),
+        ("same step warns once", hint(190_000, "s1", root / "master") == ""),
+        ("unfinished work suggests /compact", "/compact" in hint(160_000, "s2", work)),
+    ]
 
 
 def main():

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.16.0 — 2026-12-02
+Cuts token use. Measured over one week of local transcripts: subagents made 69% of tokens and ran 9x as many shell
+commands as the main thread, `worker` on Opus alone was 72% of subagent tokens, and the main thread's median context
+was 254k tokens per call.
+- `start-anil-session` rules: the main thread edits directly when a change touches at most 2 files and about 40 lines
+  with no new tests; larger or parallel work goes to `worker`. Commands that reach outside the working tree (`git push`,
+  `gh`, `ssh`, remote `docker`, deploys, `pkill`) run in the main thread, where the auto mode classifier sees the
+  user's request. Search goes to `explorer`, not `general-purpose`, whose fallback now runs on `sonnet`. The rules
+  suggest `/clear` between unrelated tasks.
+- The `worker` agent runs on `sonnet` and is rerun once on `opus` only after it fails. It no longer pushes, opens PRs
+  or runs remote commands. An installed `~/.claude/agents/worker.md` is never overwritten, so copy it by hand.
+- `stop-check.py` reads the session's context size from the transcript and, past 150k tokens, shows the user one line
+  per 50k step: `/clear` when the work is finished, `/compact` when it is not.
+- `dev-flow` runs `/commit-gate` once per branch before the PR; later fix commits are gated by their range only.
+
 ## 0.15.0 — 2026-11-29
 - `start-anil-session` installs two Claude Code hooks (new step 4, after a dry run and one question) through
   `scripts/install-hooks.py`, which copies them to `~/.claude/hooks/famiglia/` and adds their handlers to
