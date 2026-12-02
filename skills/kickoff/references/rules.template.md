@@ -1,21 +1,21 @@
-# Anil's working rules
+# Working rules
 
 These rules apply to every task in this project, including after `/clear` and in new sessions. They are loaded from the
-project's `CLAUDE.md`, which `/start-anil-session` wires up.
+project's `CLAUDE.md`, which `/kickoff` wires up.
 
 ## Language
 
-- Talk to the user in Turkish. Keep reports short, and label each claim measured, inferred or guessed.
-- Everything that lands in the repo is professional English: code, comments, file and folder names, docs, commit
+- Talk to the user in {{chat_language}}. Keep reports short, and label each claim measured, inferred or guessed.
+- Everything that lands in the repo is professional {{repo_language}}: code, comments, file and folder names, docs, commit
   messages, PR titles and bodies, test names, log messages.
 
 ## Git identity
 
-- Commits are authored as the GitHub user `anilsoylu`. Before the first commit of a session, check that
-  `git config user.name` is `anilsoylu` and `gh auth status` shows `anilsoylu` as the active account
-  (`gh auth switch -u anilsoylu` if not). No `Co-Authored-By` trailers.
+- Commits are authored as the GitHub user `{{github_user}}`. Before the first commit of a session, check that
+  `git config user.name` is `{{git_name}}` and `gh auth status` shows `{{github_user}}` as the active account
+  (`gh auth switch -u {{github_user}}` if not). No `Co-Authored-By` trailers.
 - Work on a kebab-case feature branch (`feat/user-avatar-upload`), never on the default branch. Commit messages follow
-  Conventional Commits in English (`feat(auth): add refresh token rotation`).
+  Conventional Commits in {{repo_language}} (`feat(auth): add refresh token rotation`).
 
 ## Code style
 
@@ -57,7 +57,7 @@ more than the change itself.
 | Independent review of a diff | `reviewer` |
 | PR titles and bodies, PR comments, changelog entries, release notes | `writer` |
 
-`/start-anil-session` installs these agents in `~/.claude/agents/`. If one is missing, fall back to `general-purpose`
+`/kickoff` installs these agents in `~/.claude/agents/`. If one is missing, fall back to `general-purpose`
 with `model: "sonnet"`. Codex and OpenCode get the same agents from
 `scripts/install-agents.py`, and Cursor reads `~/.claude/agents/`. In a tool without them, do the work in the main
 thread: keep each row's limits, such as no invented facts in outgoing prose, and skip the brief.
@@ -103,6 +103,6 @@ security audit. Without the skill: commit, then `/cpr`, then a lead review for c
 - Lead review effort follows risk: `node <review skill folder>/review-tier.mjs . <merge-base sha>` prints
   `none|medium|high|xhigh`. `none` skips it; otherwise run `/code-review <tier>`. Escalate with a reason, never
   downgrade, never pick `max` or `ultra` yourself. No `node` or no script: `medium`.
-- When `/start-anil-session` installed its Claude Code hooks, three rules are enforced, not just written: `git commit`
+- When `/kickoff` installed its Claude Code hooks, three rules are enforced, not just written: `git commit`
   on the default branch and migrations against a non-local database are denied, and a `git push` that forces, deletes
   or mirrors asks the user.

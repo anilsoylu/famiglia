@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the start-anil-session Claude Code hooks.
+"""Install the kickoff Claude Code hooks.
 
 Copies hooks/guard.py and hooks/stop-check.py to ~/.claude/hooks/famiglia/, then adds their handlers to
 ~/.claude/settings.json: guard.py on PreToolUse (Bash), stop-check.py on Stop (observe mode). Idempotent: a handler

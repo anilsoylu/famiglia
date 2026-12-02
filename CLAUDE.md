@@ -1,3 +1,3 @@
-<!-- start-anil-session:begin -->
-@~/.claude/skills/start-anil-session/references/rules.md
-<!-- start-anil-session:end -->
+<!-- kickoff:begin -->
+@~/.config/kickoff/rules.md
+<!-- kickoff:end -->
