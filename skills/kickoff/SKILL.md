@@ -2,7 +2,7 @@
 name: kickoff
 description: Set up a project for agent work: your profile's rules (chat language, repo language, git identity), wired into CLAUDE.md and AGENTS.md, a subagent roster for Claude Code, Codex and OpenCode, safety hooks and an environment check.
 disable-model-invocation: true
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh)
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/profile.py *)
 metadata:
   version: 1.0.0
 ---
@@ -19,8 +19,8 @@ rules file from the project's `CLAUDE.md` instead of relying on this message.
 
 ## 1. Profile
 
-Your profile is `~/.config/kickoff/profile.json`: `chat_language`, `repo_language` (default English), `github_user`,
-`git_name`, `git_email`. It is per user, so ask once per machine.
+Your profile is `~/.config/kickoff/profile.json`: `chat_language` and `repo_language` (default English). It is per
+user, so ask once per machine.
 
 1. Run `python3 <this skill's folder>/scripts/profile.py show`.
 2. Output `needs-profile` (exit 2) means the profile is missing or has empty fields. The `default-<key>:` lines list
@@ -148,8 +148,8 @@ is reported. A line the block lacks (the script failed, or it couldn't run) is c
 
 | Check | Lines | If wrong |
 |---|---|---|
-| GitHub account (profile `github_user`) | `gh-active:`, `gh-accounts:` | `gh auth switch -u <github_user>`; if that account isn't in `gh-accounts:`, tell the user to run `gh auth login` |
-| Git author (profile `git_name`) | `git-author:` (effective), `git-author-global:` | Name isn't the profile's `git_name`: if the global identity matches the profile, set repo-local name and email from it; otherwise ask the user |
+| GitHub account | `gh-active:`, `gh-accounts:` | Report the active account. Not logged in: tell the user to run `gh auth login` |
+| Git author | `git-author:` (effective), `git-author-global:` | Report it. No name or email set: ask the user before the first commit |
 | Branch | `branch:`, `on-default-branch:` | On the default branch: first task starts on a new kebab-case feature branch (note) |
 | Docker | `docker:`, `compose:` (each service and its state) | Report; start services only when a test needs them |
 | Test database | `db:` (file, key, host only, `local` / `REMOTE` / `unresolved variable`, `template`) | `REMOTE` in a non-template file the tests use: ⚠ in the report plus a note that tests, migrations and seeds stay blocked until it points at local Docker; offer to switch it to the compose DB service. `unresolved variable`: find where the value comes from before calling it local. Never print credentials |
@@ -164,7 +164,7 @@ then ask what to work on.
 
 ```
 Session ready: <repo> (<current branch>, default: <default branch>)
-Profile: <chat_language>, repo in <repo_language>, <github_user> (saved | created now)
+Profile: <chat_language>, repo in <repo_language> (saved | created now)
 <✓|✗> GitHub: <active account>
 <✓|✗> Git author: <name> <email>
 <✓|✗|⚠> Docker: <daemon state>; <compose services and their state>

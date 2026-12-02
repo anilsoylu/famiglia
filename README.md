@@ -129,8 +129,8 @@ Every hand-off has a fallback, so a skill still works when you install it alone.
 name and email. It detects defaults from `gh`, `git` and `$LANG`, and saves your answers to
 `~/.config/kickoff/profile.json`. It then fills `skills/kickoff/references/rules.template.md` and writes
 `~/.config/kickoff/rules.md`. Project `CLAUDE.md` and `AGENTS.md` files point at that file, not at the skill's folder.
-Change the profile with `python3 skills/kickoff/scripts/profile.py set key=value`, or delete `profile.json` to be
-asked again. To move projects that still have an old `start-anil-session` block, run
+Change the profile with `python3 skills/kickoff/scripts/profile.py set key=value` (it rewrites the rules file once
+the profile is complete), or delete `profile.json` to be asked again. To move projects that still have an old `start-anil-session` block, run
 `python3 skills/kickoff/scripts/profile.py migrate --root <projects dir>` (add `--dry-run` to preview).
 
 ### Hooks (Claude Code only)

@@ -11,9 +11,7 @@ project's `CLAUDE.md`, which `/kickoff` wires up.
 
 ## Git identity
 
-- Commits are authored as the GitHub user `{{github_user}}`. Before the first commit of a session, check that
-  `git config user.name` is `{{git_name}}`, `git config user.email` is `{{git_email}}`, and `gh auth status` shows
-  `{{github_user}}` as the active account (`gh auth switch -u {{github_user}}` if not). No `Co-Authored-By` trailers.
+- Commits use the machine's git identity (`git config user.name` and `user.email`). No `Co-Authored-By` trailers.
 - Work on a kebab-case feature branch (`feat/user-avatar-upload`), never on the default branch. Commit messages follow
   Conventional Commits in {{repo_language}} (`feat(auth): add refresh token rotation`).
 
@@ -59,7 +57,7 @@ more than the change itself.
 
 `/kickoff` installs these agents in `~/.claude/agents/`. If one is missing, fall back to `general-purpose`
 with `model: "sonnet"`. Codex and OpenCode get the same agents from
-`scripts/install-agents.py`, and Cursor reads `~/.claude/agents/`. In a tool without them, do the work in the main
+`{{skill_dir}}/scripts/install-agents.py`, and Cursor reads `~/.claude/agents/`. In a tool without them, do the work in the main
 thread: keep each row's limits, such as no invented facts in outgoing prose, and skip the brief.
 
 - A brief names the goal, the files, the relevant rules and what "done" looks like, since the subagent sees nothing
