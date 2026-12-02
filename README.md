@@ -125,8 +125,8 @@ Every hand-off has a fallback, so a skill still works when you install it alone.
 
 ### Your profile (`kickoff`)
 
-`/kickoff` asks for your profile on first run: chat language, repo language (default English), GitHub user and git
-name and email. It detects defaults from `gh`, `git` and `$LANG`, and saves your answers to
+`/kickoff` asks for your profile on first run: chat language and repo language (default English). It detects the
+chat language from `$LANG`, and saves your answers to
 `~/.config/kickoff/profile.json`. It then fills `skills/kickoff/references/rules.template.md` and writes
 `~/.config/kickoff/rules.md`. Project `CLAUDE.md` and `AGENTS.md` files point at that file, not at the skill's folder.
 Change the profile with `python3 skills/kickoff/scripts/profile.py set key=value` (it rewrites the rules file once
