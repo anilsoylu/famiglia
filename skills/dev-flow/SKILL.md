@@ -7,7 +7,7 @@ description: >-
   goes to its own skill.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-stage.sh)
 metadata:
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # Dev flow

@@ -35,24 +35,32 @@ project's `CLAUDE.md`, which `/start-anil-session` wires up.
 - Slowness is a bug. When a workflow drags, diagnose the bottleneck and fix it before running it again; record reusable
   findings in your project notes.
 
-## Main thread orchestrates, subagents write code
+## Main thread plans, subagents take the larger code work
 
-The main thread plans, briefs subagents and verifies their results; it does not edit code. It may read files, run
-git/gh and run read-only commands.
+The main thread plans, makes small edits itself, and briefs subagents for the rest. A subagent starts from nothing: it
+reloads its prompt, re-reads the files, and then the main thread reads its diff again. For a small change, that costs
+more than the change itself.
+
+- The main thread edits directly when the change touches at most 2 files and about 40 changed lines, and needs no
+  new tests. Config, docs and one-spot bug fixes fall here.
+- Anything larger goes to `worker`, and so does work that splits into independent parts to run in parallel.
+- Commands that reach outside the working tree run in the main thread: `git push`, `gh`, `ssh`, `docker` on a remote
+  host, deploys, `pkill`. Subagents edit, build and test locally.
 
 | Task | Agent |
 |---|---|
-| Write or fix code, `/commit-gate` | `worker` |
+| Write or fix code past the small-edit rule above, `/commit-gate` | `worker` |
 | Write and run tests | `tester` |
-| Search the codebase | `explorer` |
+| Search the codebase | `explorer` (not `general-purpose`, which runs on the main thread's model) |
 | Read known files | `reader` |
 | Docs and version research | `researcher` |
 | Independent review of a diff | `reviewer` |
 
-`/start-anil-session` installs these agents in `~/.claude/agents/`. If one is missing, fall back to `general-purpose`.
+`/start-anil-session` installs these agents in `~/.claude/agents/`. If one is missing, fall back to `general-purpose`
+with `model: "sonnet"`.
 
-- Every code change, even a one-line fix, goes to a subagent. The brief names the goal, the files, the relevant rules
-  and what "done" looks like, since the subagent sees nothing else.
+- A brief names the goal, the files, the relevant rules and what "done" looks like, since the subagent sees nothing
+  else.
 - Independent tasks run in parallel in one message. Two subagents never edit the same files at once; give overlapping
   writers `isolation: "worktree"`.
 - After a subagent finishes, read the diff (`git diff`) and check it against the brief. Its summary is a claim, not proof.
@@ -60,7 +68,10 @@ git/gh and run read-only commands.
   count and ask. `/commit-gate` and lead review run only when the diff has runtime code or scripts. Evals run only for
   the skill whose description or behaviour changed, one run. The main thread runs git/gh itself; it never spawns an
   agent just to commit or open a PR.
-- Use each agent's own model. Escalate to a stronger model only after the cheaper one failed at the task.
+- Use each agent's own model. `worker` runs on `sonnet`; when it fails at a task (its own checks fail, or the diff
+  misses the brief), rerun it once with `model: "opus"` and say so in the report.
+- Keep sessions short. A long session resends its whole context with every message. When a task is done and the next
+  one is unrelated, suggest `/clear` to the user; these rules come back from `CLAUDE.md`.
 - Log friction with a skill or tool (a wrong step, a retry loop, a missing fallback) once with `papercut`, then carry on.
 
 ## Testing uses local Docker, never production
@@ -70,6 +81,7 @@ git/gh and run read-only commands.
   is `localhost`, `127.0.0.1`, or a docker-compose service name. Print only the host, never the full URL or password.
 - If the host is anything else, or it is unclear, stop and ask. Never run a migration or a destructive query against a
   remote database. If the local stack is down, start it with the project's compose file (`docker compose up -d`).
+  The main thread starts test containers and opens tunnels before it briefs `tester` or `worker`.
 
 ## Headless only
 

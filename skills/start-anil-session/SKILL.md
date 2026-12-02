@@ -1,10 +1,10 @@
 ---
 name: start-anil-session
-description: Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents write code, local Docker tests, gate → cpr → merge), wired into CLAUDE.md and AGENTS.md so they survive /clear, and install his subagent roster.
+description: Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents for larger code work, local Docker tests, gate → cpr → merge), wired into CLAUDE.md and AGENTS.md so they survive /clear, and install his subagent roster.
 disable-model-invocation: true
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh)
 metadata:
-  version: 0.5.0
+  version: 0.6.0
 ---
 
 # Start Anil session
@@ -71,8 +71,9 @@ one must be the same file. `rules.md` routes work to them.
   exist. Use a no-clobber copy such as `cp -n`.
 - Copy the `review` skill's reviewer file to `~/.claude/agents/reviewer.md` the same way. If the `review` skill is not
   installed, skip it and say so in the report.
-- Never overwrite or merge an existing file, even if it differs. The user's copy wins.
-- Note which files you installed and which were already present, for the report.
+- Never overwrite or merge an existing file without the user's yes, even if it differs. The user's copy wins.
+- Note which files you installed and which were already present, for the report. For a present file that differs from
+  this skill's copy (`cmp -s`), say so in the report and offer to replace it; replace it only on the user's yes.
 
 Do this directly rather than through a subagent, like the `CLAUDE.md` edit. Newly installed agents may only appear
 after `/agents` or in a new session.
@@ -86,7 +87,9 @@ get a hook that enforces them, because markdown alone doesn't guarantee them:
   commands whose database host isn't `localhost`, `127.0.0.1`, `::1` or a compose service, and asks the user when it
   can't resolve the host. It shows only the host.
 - `hooks/stop-check.py` (Stop) notices a feature branch left with uncommitted changes or unpushed commits. It starts in
-  observe mode: it logs to `~/.claude/hooks/famiglia/stop-observe.jsonl` and never blocks.
+  observe mode: it logs to `~/.claude/hooks/famiglia/stop-observe.jsonl` and never blocks. It also reads the
+  session's context size and, past 150k tokens, shows the user one line per 50k step: `/clear` when the work is
+  finished, `/compact` when it isn't.
 - Both are best effort, a tripwire and not a sandbox; the real protection stays in `rules.md` and local-only
   database credentials.
 
@@ -132,7 +135,7 @@ Oturum hazır: <repo> (<current branch>, default: <default branch>)
 Stack: <framework@version, ...>; servisler: <postgres:17, ...>
 CLAUDE.md: kurallar bağlandı | zaten bağlı | güncellendi
 AGENTS.md: kurallar bağlandı | zaten bağlı | güncellendi
-Ajanlar: kuruldu <list> | mevcut, dokunulmadı <list>
+Ajanlar: kuruldu <list> | mevcut, dokunulmadı <list> | eski sürüm, güncellensin mi? <list>
 Hook'lar: kuruldu (gözlem modu) | zaten kurulu | atlandı | yalnızca Claude Code
 
 Notlar:

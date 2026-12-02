@@ -133,7 +133,8 @@ backs up the file before writing:
   sandbox: the real protection is keeping production credentials off your machine.
 - `stop-check.py` (Stop) notices unfinished work on a feature branch. It starts in observe mode and only logs;
   `stop-check.py --report` summarizes the log, and adding `--enforce` to its handler makes it send the agent back once
-  with a pointer to `/dev-flow`.
+  with a pointer to `/dev-flow`. Past 150k tokens of context it also suggests `/clear` (work finished) or `/compact`
+  (work open) to the user, once per 50k step.
 
 ```bash
 python3 skills/start-anil-session/scripts/install-hooks.py --dry-run   # see what it adds
@@ -154,7 +155,7 @@ python3 skills/start-anil-session/scripts/install-hooks.py             # install
 
 | Skill | What it does | From |
 |---|---|---|
-| [start-anil-session](skills/start-anil-session/) | Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents write code, local Docker tests, gate →… | famiglia |
+| [start-anil-session](skills/start-anil-session/) | Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents for larger code work, local Docker… | famiglia |
 | [dev-flow](skills/dev-flow/) | Stage-aware delivery flow for a feature or project: plan with guardian risk review, build, review, commit gate, merge through /cpr, and the… | famiglia |
 | [grill-with-docs](skills/grill-with-docs/) | A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go. | [mattpocock/skills](https://github.com/mattpocock/skills) |
 | [grilling](skills/grilling/) | Grill the user relentlessly about a plan, decision, or idea. | [mattpocock/skills](https://github.com/mattpocock/skills) |
