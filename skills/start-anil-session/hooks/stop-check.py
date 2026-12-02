@@ -11,7 +11,7 @@ once per CONTEXT_STEP: /clear when the work is finished, /compact when it is not
 Usage (from ~/.claude/settings.json): python3 ~/.claude/hooks/famiglia/stop-check.py [--enforce]
        python3 stop-check.py --report   # counts by reason from the observe log
 """
-import json, subprocess, sys, time
+import json, os, subprocess, sys, time
 from collections import Counter
 from pathlib import Path
 
@@ -66,26 +66,42 @@ def context_tokens(transcript):
             u = json.loads(line)["message"]["usage"]
         except (ValueError, KeyError, TypeError):
             continue
-        return sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+        if not isinstance(u, dict):
+            continue
+        total = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+        if total:  # synthetic and API-error messages carry all-zero usage
+            return total
     return 0
+
+
+def open_work(cwd):
+    """True when the repo has uncommitted or untracked changes, on any branch."""
+    root = git(cwd, "rev-parse", "--show-toplevel")
+    return bool(root and git(root, "-c", "core.fsmonitor=false", "status", "--porcelain"))
 
 
 def context_hint(data, unfinished_work):
     """A one-line /clear or /compact suggestion the first time the context passes each step, else None."""
     transcript, session = data.get("transcript_path"), data.get("session_id", "?")
     tokens = context_tokens(transcript) if transcript else 0
-    if tokens < CONTEXT_WARN:
-        return None
-    step = tokens // CONTEXT_STEP
+    step = tokens // CONTEXT_STEP if tokens >= CONTEXT_WARN else 0
     try:
         warned = json.loads(CONTEXT_STATE.read_text())
     except (OSError, ValueError):
         warned = {}
-    if warned.get(session, 0) >= step:
+    last = warned.pop(session, 0)  # re-inserted below, so the trim keeps the most recent sessions
+    if step and step <= last:
+        warned[session] = last
         return None
-    warned[session] = step
-    CONTEXT_STATE.parent.mkdir(parents=True, exist_ok=True)
-    CONTEXT_STATE.write_text(json.dumps(dict(list(warned.items())[-200:])))
+    if step:
+        warned[session] = step  # below the threshold (after /compact) the entry stays dropped, so warnings restart
+    if step or last:
+        CONTEXT_STATE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CONTEXT_STATE.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(dict(list(warned.items())[-200:])))
+        os.replace(tmp, CONTEXT_STATE)
+    if not step:
+        return None
     k = f"{tokens // 1000}k"
     if unfinished_work:
         return f"Context is {k} tokens and work is unfinished: /compact keeps the thread and cuts every message's cost."
@@ -125,7 +141,7 @@ def main():
     found = unfinished(data["cwd"])
     out = {}
     try:
-        hint = context_hint(data, bool(found))
+        hint = context_hint(data, bool(found) or open_work(data["cwd"]))
     except Exception:
         hint = None
     if hint:

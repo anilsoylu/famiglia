@@ -83,9 +83,7 @@ When the user wants a finished unit shipped end to end, run these in order witho
 a blocker.
 
 1. **Gate**: `/commit-gate` (in a `worker` subagent when the project routes it there), only when the diff has runtime
-   code or scripts, and once per branch before the PR, not before every commit. Later fix commits are gated by
-   naming their range (`classify-diff.py <last gated sha>`), not by gating the whole branch again. A `BLOCKED` result
-   is fixed before anything is committed.
+   code or scripts. A `BLOCKED` result is fixed before anything is committed.
 2. **Commit** with the project's git identity and an English Conventional Commit message.
 3. **PR**: `/cpr` (clean, then open or refresh the PR). The PR title and body pass `/no-tropes`.
 4. **Lead review**, only when code or scripts changed. Pick the effort by risk: take the sha from

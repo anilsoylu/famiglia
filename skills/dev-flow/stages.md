@@ -61,7 +61,8 @@ Goal: nothing gets committed without going through perf, optimize and security.
 
 Goal: get the branch into the default branch (main/master) through a clean PR.
 
-1. Make sure the commit gate passed on the final diff. If commits landed after the last gate run, run it again.
+1. Make sure every commit on the branch passed the gate before it was committed. Gate only the commits that skipped
+   it; don't gate the whole branch again.
 2. Run `/cpr`. It runs clean → pr-update and ends with the PR link. `/cpr` never merges; the next two steps are this stage's.
 3. If the user asked to merge in this request ("merge to main/master", "master'a merge et"): wait for checks
    (`gh pr checks --watch`), merge with the repo's usual method, then check out the default branch and pull. A red check

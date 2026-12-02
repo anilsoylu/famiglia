@@ -81,6 +81,7 @@ with `model: "sonnet"`.
   is `localhost`, `127.0.0.1`, or a docker-compose service name. Print only the host, never the full URL or password.
 - If the host is anything else, or it is unclear, stop and ask. Never run a migration or a destructive query against a
   remote database. If the local stack is down, start it with the project's compose file (`docker compose up -d`).
+  The main thread starts test containers and opens tunnels before it briefs `tester` or `worker`.
 
 ## Headless only
 

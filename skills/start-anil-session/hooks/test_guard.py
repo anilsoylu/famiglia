@@ -119,10 +119,13 @@ def stop_cases(root):
     out = run("stop-check.py", "", home, "--report")
     results = [gone, ("--report skips a corrupt line", "stops flagged: 2" in out and "skipped 1" in out)]
 
-    def hint(tokens, session, cwd):
+    def hint(tokens, session, cwd, synthetic_last=False):
         t = root / f"{session}-{tokens}.jsonl"
         usage = {"input_tokens": 10, "cache_read_input_tokens": tokens - 10, "cache_creation_input_tokens": 0}
-        t.write_text(json.dumps({"type": "user"}) + "\n" + json.dumps({"message": {"usage": usage}}) + "\n")
+        lines = [{"type": "user"}, {"message": {"usage": usage}}]
+        if synthetic_last:  # an API error or interrupt after the last real reply
+            lines.append({"message": {"model": "<synthetic>", "usage": {"input_tokens": 0, "output_tokens": 0}}})
+        t.write_text("".join(json.dumps(x) + "\n" for x in lines))
         payload = {"cwd": str(cwd), "transcript_path": str(t), "session_id": session}
         out = run("stop-check.py", json.dumps(payload), home)
         return json.loads(out).get("systemMessage", "") if out else ""
@@ -131,11 +134,19 @@ def stop_cases(root):
     sh(work, "git", "commit", "-q", "--allow-empty", "-m", "open")
     sh(work, "git", "push", "-q", "-u", "origin", "feat/open")
     sh(work, "git", "commit", "-q", "--allow-empty", "-m", "unpushed")
+    clean, dirty = root / "clean", root / "dirty"
+    for d in (clean, dirty):
+        sh(root, "git", "clone", "-q", str(bare), str(d))
+    (dirty / "new-file.txt").write_text("draft")  # untracked work on the default branch
     return results + [
-        ("small context stays quiet", hint(60_000, "s1", root / "master") == ""),
-        ("large context, finished work suggests /clear", "/clear" in hint(180_000, "s1", root / "master")),
-        ("same step warns once", hint(190_000, "s1", root / "master") == ""),
+        ("small context stays quiet", hint(60_000, "s1", clean) == ""),
+        ("large context, finished work suggests /clear", "/clear" in hint(180_000, "s1", clean)),
+        ("same step warns once", hint(190_000, "s1", clean) == ""),
+        ("after /compact the warning restarts", hint(30_000, "s1", clean) == ""
+         and "/clear" in hint(160_000, "s1", clean)),
         ("unfinished work suggests /compact", "/compact" in hint(160_000, "s2", work)),
+        ("untracked work on the default branch suggests /compact", "/compact" in hint(160_000, "s3", dirty)),
+        ("a synthetic last message is skipped", "/clear" in hint(170_000, "s4", clean, synthetic_last=True)),
     ]
 
 

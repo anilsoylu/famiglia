@@ -72,7 +72,8 @@ one must be the same file. `rules.md` routes work to them.
 - Copy the `review` skill's reviewer file to `~/.claude/agents/reviewer.md` the same way. If the `review` skill is not
   installed, skip it and say so in the report.
 - Never overwrite or merge an existing file, even if it differs. The user's copy wins.
-- Note which files you installed and which were already present, for the report.
+- Note which files you installed and which were already present, for the report. For a present file that differs from
+  this skill's copy (`cmp -s`), say so in the report and offer to replace it; replace it only on the user's yes.
 
 Do this directly rather than through a subagent, like the `CLAUDE.md` edit. Newly installed agents may only appear
 after `/agents` or in a new session.
@@ -134,7 +135,7 @@ Oturum hazır: <repo> (<current branch>, default: <default branch>)
 Stack: <framework@version, ...>; servisler: <postgres:17, ...>
 CLAUDE.md: kurallar bağlandı | zaten bağlı | güncellendi
 AGENTS.md: kurallar bağlandı | zaten bağlı | güncellendi
-Ajanlar: kuruldu <list> | mevcut, dokunulmadı <list>
+Ajanlar: kuruldu <list> | mevcut, dokunulmadı <list> | eski sürüm, güncellensin mi? <list>
 Hook'lar: kuruldu (gözlem modu) | zaten kurulu | atlandı | yalnızca Claude Code
 
 Notlar:

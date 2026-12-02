@@ -12,8 +12,11 @@ was 254k tokens per call.
 - The `worker` agent runs on `sonnet` and is rerun once on `opus` only after it fails. It no longer pushes, opens PRs
   or runs remote commands. An installed `~/.claude/agents/worker.md` is never overwritten, so copy it by hand.
 - `stop-check.py` reads the session's context size from the transcript and, past 150k tokens, shows the user one line
-  per 50k step: `/clear` when the work is finished, `/compact` when it is not.
-- `dev-flow` runs `/commit-gate` once per branch before the PR; later fix commits are gated by their range only.
+  per 50k step: `/clear` when the work is finished, `/compact` when it is not (uncommitted or untracked changes on any
+  branch count as open). The steps restart after `/compact`, and synthetic all-zero usage lines are skipped.
+- `dev-flow` merge stage: commits that passed the gate before they were committed are not gated again as a branch.
+- `start-anil-session` reports an installed agent that differs from its copy and offers to replace it. The main thread
+  starts test containers and tunnels before it briefs `tester` or `worker`.
 
 ## 0.15.0 — 2026-11-29
 - `start-anil-session` installs two Claude Code hooks (new step 4, after a dry run and one question) through
