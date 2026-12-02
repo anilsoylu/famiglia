@@ -4,7 +4,7 @@ description: Start a work session in a project with Anil's rules (Turkish chat, 
 disable-model-invocation: true
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh)
 metadata:
-  version: 0.7.1
+  version: 0.8.0
 ---
 
 # Start Anil session
@@ -60,11 +60,13 @@ reference resolves only on Anil's machine and is ignored for other contributors.
 
 ## 3. Install the agents
 
-Claude Code only; other agents skip this step. The roster has seven agents. The `references/agents/` folder next to this
+The roster has seven agents. The `references/agents/` folder next to this
 skill holds six of them (`worker`, `tester`, `explorer`, `reader`, `researcher`, `writer`). The seventh, `reviewer`, comes from
 the sibling `review` skill: `<skills-dir>/review/reviewer.md` (for a Claude Code user install,
 `~/.claude/skills/review/reviewer.md`). `/review` spawns an agent named `reviewer` with that contract, so the installed
 one must be the same file. `rules.md` routes work to them.
+
+**Claude Code:**
 
 - Run `mkdir -p ~/.claude/agents`.
 - For each file in `references/agents/`, copy it to `~/.claude/agents/<same file name>` only if that path does not
@@ -75,8 +77,21 @@ one must be the same file. `rules.md` routes work to them.
 - Note which files you installed and which were already present, for the report. For a present file that differs from
   this skill's copy (`cmp -s`), say so in the report and offer to replace it; replace it only on the user's yes.
 
-Do this directly rather than through a subagent, like the `CLAUDE.md` edit. Newly installed agents may only appear
-after `/agents` or in a new session.
+**Codex:** run `python3 <this skill's folder>/scripts/install-agents.py --target codex`. It converts the same files to
+`~/.codex/agents/<name>.toml`. Small agents (`reader`, `writer`) use the Codex small model; the rest inherit the
+session's model. `worker` and `explorer` replace Codex's built-in agents of the same name.
+
+**OpenCode:** run `python3 <this skill's folder>/scripts/install-agents.py --target opencode`. On the first run it
+prints `needs-models` and exits 2. Then run `opencode models`, ask the user one question per tier with those models as
+the options plus "inherit" (small: `reader`, `writer`; medium: `worker`, `tester`, `explorer`, `researcher`; large:
+`reviewer`), and rerun with `--models small=<id>,medium=<id>,large=<id>`. The choice is saved, so later runs don't
+ask.
+
+**Cursor:** it reads `~/.claude/agents/` as well, so the Claude Code step covers it.
+
+For every target the script leaves a file that differs alone and reports it as `differs`; offer `--update` and pass
+it only on the user's yes. Do this directly rather than through a subagent, like the `CLAUDE.md` edit. Newly
+installed agents may only appear after a reload or in a new session.
 
 ## 4. Install the hooks
 
@@ -136,7 +151,7 @@ Oturum hazır: <repo> (<current branch>, default: <default branch>)
 Stack: <framework@version, ...>; servisler: <postgres:17, ...>
 CLAUDE.md: kurallar bağlandı | zaten bağlı | güncellendi
 AGENTS.md: kurallar bağlandı | zaten bağlı | güncellendi
-Ajanlar: kuruldu <list> | mevcut, dokunulmadı <list> | eski sürüm, güncellensin mi? <list>
+Ajanlar (<araç>): kuruldu <list> | mevcut, dokunulmadı <list> | eski sürüm, güncellensin mi? <list>
 Hook'lar: kuruldu (gözlem modu) | zaten kurulu | atlandı | yalnızca Claude Code
 
 Notlar:
@@ -154,6 +169,8 @@ Ne üzerinde çalışalım?
 | `db:` shows a `REMOTE` host the tests use | Stop and ask before any test, migration or seed; offer to point it at the compose DB service. |
 | `scripts/install-hooks.py` says `~/.claude/settings.json` is not valid JSON | Stop the hook step and report the error; never overwrite the file. The user fixes it, then rerun. |
 | `python3` is missing | Skip the hooks and say so in the report; the rules still apply as written. |
+| `scripts/install-agents.py` exits 2 with `needs-models` | Ask the user for the three OpenCode tiers, then rerun with `--models`. |
+| `opencode models` fails or lists nothing | Rerun with `--models small=inherit,medium=inherit,large=inherit` and note that every agent uses the session's model. |
 | `gh` is missing or not logged in | Report GitHub as ✗ and tell the user to run `gh auth login`; `/cpr` and merge wait until then. |
 
 From here on, plan in the main thread and hand work to the agents as `rules.md` routes them.
