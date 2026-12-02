@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Environment report for start-anil-session: project, git, GitHub account, Docker, test database hosts, tracked env
+# Environment report for kickoff: project, git, GitHub account, Docker, test database hosts, tracked env
 # files and stack versions, as `key: value` lines under an ENV-CHECK header.
 # Never prints credentials (database URLs are reduced to their host). Always exits 0, so a skill can inject it at
 # load time. Network calls (gh) run under a short timeout.

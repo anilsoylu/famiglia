@@ -5,7 +5,7 @@ read as AI. Works with Claude Code, Codex, Cursor and any agent that supports th
 [Agent Skills spec](https://agentskills.io).
 
 famiglia is eleven skills of its own (`dev-flow`, `review`, `commit-gate`, `optimize`, `ci-speed`, `suck-codebase`,
-`find-state-machines`, `papercut`, `seo-agency`, `product-growth-audit`, `start-anil-session`) plus the best
+`find-state-machines`, `papercut`, `seo-agency`, `product-growth-audit`, `kickoff`) plus the best
 skills they hand work to, bundled unchanged from their authors. See [Credits](#credits) for those.
 
 ## Install
@@ -123,9 +123,19 @@ seo-agency: strategy → pages → links → technical → AI visibility → wee
 
 Every hand-off has a fallback, so a skill still works when you install it alone.
 
+### Your profile (`kickoff`)
+
+`/kickoff` asks for your profile on first run: chat language and repo language (default English). It detects the
+chat language from `$LANG`, and saves your answers to
+`~/.config/kickoff/profile.json`. It then fills `skills/kickoff/references/rules.template.md` and writes
+`~/.config/kickoff/rules.md`. Project `CLAUDE.md` and `AGENTS.md` files point at that file, not at the skill's folder.
+Change the profile with `python3 skills/kickoff/scripts/profile.py set key=value` (it rewrites the rules file once
+the profile is complete), or delete `profile.json` to be asked again. To move projects that still have an old `start-anil-session` block, run
+`python3 skills/kickoff/scripts/profile.py migrate --root <projects dir>` (add `--dry-run` to preview).
+
 ### Hooks (Claude Code only)
 
-`start-anil-session` can install two hooks into `~/.claude/settings.json`. It shows a dry run and asks first, and it
+`kickoff` can install two hooks into `~/.claude/settings.json`. It shows a dry run and asks first, and it
 backs up the file before writing:
 
 - `guard.py` (PreToolUse on Bash) denies `git commit` on the default branch, and migration, seed or schema-push
@@ -138,8 +148,8 @@ backs up the file before writing:
   (work open) to the user, once per 50k step.
 
 ```bash
-python3 skills/start-anil-session/scripts/install-hooks.py --dry-run   # see what it adds
-python3 skills/start-anil-session/scripts/install-hooks.py             # install
+python3 skills/kickoff/scripts/install-hooks.py --dry-run   # see what it adds
+python3 skills/kickoff/scripts/install-hooks.py             # install
 ```
 
 ### Feedback loop
@@ -156,7 +166,7 @@ python3 skills/start-anil-session/scripts/install-hooks.py             # install
 
 | Skill | What it does | From |
 |---|---|---|
-| [start-anil-session](skills/start-anil-session/) | Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents for larger code work, local Docker… | famiglia |
+| [kickoff](skills/kickoff/) | Set up a project for agent work: your profile's rules (chat language, repo language, git identity), wired into CLAUDE.md and AGENTS.md, a subagent… | famiglia |
 | [dev-flow](skills/dev-flow/) | Stage-aware delivery flow for a feature or project: plan with guardian risk review, build, review, commit gate, merge through /cpr, and the… | famiglia |
 | [grill-with-docs](skills/grill-with-docs/) | A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go. | [mattpocock/skills](https://github.com/mattpocock/skills) |
 | [grilling](skills/grilling/) | Grill the user relentlessly about a plan, decision, or idea. | [mattpocock/skills](https://github.com/mattpocock/skills) |

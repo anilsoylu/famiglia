@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0 — 2026-12-02
+- `start-anil-session` is now `kickoff`, a skill for any user. It no longer hard-codes Turkish chat, the GitHub user
+  `anilsoylu` or "Anil's rules".
+- New per-user profile at `~/.config/kickoff/profile.json` (`chat_language`, `repo_language`), managed by
+  `scripts/profile.py` (`show`, `set`, `render`, `migrate`). The first `/kickoff` asks for each field, with the chat
+  language detected from `$LANG`. `set` renders the rules file once the profile is complete.
+- `references/rules.md` is now `references/rules.template.md`. `profile.py render` fills it and writes
+  `~/.config/kickoff/rules.md`.
+- Project `CLAUDE.md` and `AGENTS.md` import `~/.config/kickoff/rules.md` inside a `kickoff` block, so they no
+  longer depend on the skill's folder path. An old `start-anil-session` block counts as different and is replaced.
+- Commits use the machine's git identity. The GitHub account check and `gh auth switch` are gone: they only served a
+  machine with two GitHub accounts. The env check reports the account and git author, and the report uses the
+  profile's chat language.
+- `profile.py migrate --root DIR [--dry-run]` replaces old `start-anil-session` blocks in `CLAUDE.md` and
+  `AGENTS.md` files under DIR.
+- Upgrade: install `kickoff`, run `/kickoff` once per machine to create the profile, run
+  `python3 skills/kickoff/scripts/profile.py migrate --root <projects dir>`, then remove the old `start-anil-session`
+  skill.
+
 ## 0.18.0 — 2026-12-02
 - `start-anil-session` installs the agent roster into Codex and OpenCode through the new `scripts/install-agents.py`,
   converting the Claude Code files rather than keeping copies. Model tiers come from each agent's `model:` field

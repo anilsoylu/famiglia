@@ -1,70 +1,89 @@
 ---
-name: start-anil-session
-description: Start a work session in a project with Anil's rules (Turkish chat, English repo, anilsoylu commits, subagents for larger code work, local Docker tests, gate → cpr → merge), wired into CLAUDE.md and AGENTS.md so they survive /clear, and install his subagent roster.
+name: kickoff
+description: Set up a project for agent work: your profile's rules (chat language, repo language, git identity), wired into CLAUDE.md and AGENTS.md, a subagent roster for Claude Code, Codex and OpenCode, safety hooks and an environment check.
 disable-model-invocation: true
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh)
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/profile.py *)
 metadata:
-  version: 0.8.0
+  version: 1.0.0
 ---
 
-# Start Anil session
+# Kickoff
 
-Set up the current project so Anil's working rules apply now and in every later session, then report the environment
-in Turkish. The rules live in one file, `references/rules.md` next to this skill. Read it now and follow it for the
-rest of this session.
+Set up the current project so your working rules apply now and in every later session, then report the environment
+in your chat language. The rules come from `references/rules.template.md` next to this skill, filled in with your
+profile and saved as `~/.config/kickoff/rules.md`. Read that file after step 1 and follow it for the rest of this
+session.
 
-A skill's text disappears from context on `/clear`; `CLAUDE.md` is reloaded every time. That is why step 2 links the
+A skill's text disappears from context on `/clear`; `CLAUDE.md` is reloaded every time. That is why step 3 links the
 rules file from the project's `CLAUDE.md` instead of relying on this message.
 
-## 1. Find the project
+## 1. Profile
 
-`scripts/env-check.sh` runs the fixed checks of steps 1 and 5 and prints one `key: value` report. If an `ENV-CHECK`
+Your profile is `~/.config/kickoff/profile.json`: `chat_language` and `repo_language` (default English). It is per
+user, so ask once per machine.
+
+1. Run `python3 <this skill's folder>/scripts/profile.py show`.
+2. Output `needs-profile` (exit 2) means the profile is missing or has empty fields. The `default-<key>:` lines list
+   only the missing fields, with detected values. Ask the user one question per listed field, with the detected
+   default as the first option (AskUserQuestion in Claude Code; a plain question in other agents). Then run
+   `profile.py set key=value ...` with the answers.
+3. Run `python3 <this skill's folder>/scripts/profile.py render`. It writes `~/.config/kickoff/rules.md` and prints
+   `written` or `same`. Always run it, so a changed template or profile reaches the rules file.
+4. Read `~/.config/kickoff/rules.md`.
+
+To change the profile later, run `profile.py set key=value` (or delete `~/.config/kickoff/profile.json` to be asked
+again), then `/kickoff` again.
+
+## 2. Find the project
+
+`scripts/env-check.sh` runs the fixed checks of steps 2 and 6 and prints one `key: value` report. If an `ENV-CHECK`
 block appears below, use it. Otherwise run `bash <this skill's folder>/scripts/env-check.sh` from the project
 directory and use its output.
 
 !`bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh || true`
 
-- Project root: the `repo:` line. `not a git repo`: use the current directory, still do steps 2 to 5, skip the git
+- Project root: the `repo:` line. `not a git repo`: use the current directory, still do steps 3 to 6, skip the git
   rows, and say in the report that commits and PRs need `git init` and a remote. `git is not runnable here`: report
   that as ✗ instead; it is not the same as a missing repo.
 - Default branch: `default-branch:` (gh first, then `origin/HEAD`, `init.defaultBranch`, else `main`).
 - Remote: `remote:`. `none` means `/cpr` and merge can't run yet; put that in the notes.
 
-## 2. Wire the rules into CLAUDE.md and AGENTS.md
+## 3. Wire the rules into CLAUDE.md and AGENTS.md
 
 The project-root `CLAUDE.md` must end up with exactly one copy of this block:
 
 ```
-<!-- start-anil-session:begin -->
-@~/.claude/skills/start-anil-session/references/rules.md
-<!-- start-anil-session:end -->
+<!-- kickoff:begin -->
+@~/.config/kickoff/rules.md
+<!-- kickoff:end -->
 ```
 
 - File missing: create it with the block.
 - Block missing: append it after a blank line (add a trailing newline to the file first if it lacks one). Leave all
   other content untouched.
-- Block present but different, or present more than once: replace them with the single block above.
+- Block present but different, or present more than once: replace them with the single block above. An old
+  `<!-- start-anil-session:begin -->` block counts as different: replace it, and say so in the report.
 - Block present and identical: nothing to do.
 
 Do the same for the project-root `AGENTS.md`, read by Codex, Cursor and other agents. `AGENTS.md` has no `@` imports,
 so its block holds a plain path reference instead, with the same markers and the same create, append, replace rules:
 
 ```
-<!-- start-anil-session:begin -->
-Follow the working rules in `~/.claude/skills/start-anil-session/references/rules.md`.
-<!-- start-anil-session:end -->
+<!-- kickoff:begin -->
+Follow the working rules in `~/.config/kickoff/rules.md`.
+<!-- kickoff:end -->
 ```
 
 These are small config edits, so do them directly rather than through a subagent. They go into the next commit; the
-reference resolves only on Anil's machine and is ignored for other contributors.
+reference resolves only on machines with a kickoff profile and is ignored for other contributors.
 
-## 3. Install the agents
+## 4. Install the agents
 
 The roster has seven agents. The `references/agents/` folder next to this
 skill holds six of them (`worker`, `tester`, `explorer`, `reader`, `researcher`, `writer`). The seventh, `reviewer`, comes from
 the sibling `review` skill: `<skills-dir>/review/reviewer.md` (for a Claude Code user install,
 `~/.claude/skills/review/reviewer.md`). `/review` spawns an agent named `reviewer` with that contract, so the installed
-one must be the same file. `rules.md` routes work to them.
+one must be the same file. `~/.config/kickoff/rules.md` routes work to them.
 
 **Claude Code:**
 
@@ -93,9 +112,9 @@ For every target the script leaves a file that differs alone and reports it as `
 it only on the user's yes. Do this directly rather than through a subagent, like the `CLAUDE.md` edit. Newly
 installed agents may only appear after a reload or in a new session.
 
-## 4. Install the hooks
+## 5. Install the hooks
 
-Claude Code only; other agents skip this step and the report says hooks are Claude Code only. Two rules in `rules.md`
+Claude Code only; other agents skip this step and the report says hooks are Claude Code only. Two rules in the rules file
 get a hook that enforces them, because markdown alone doesn't guarantee them:
 
 - `hooks/guard.py` (PreToolUse, Bash) denies `git commit` on the default branch, and migration, seed or schema-push
@@ -106,7 +125,7 @@ get a hook that enforces them, because markdown alone doesn't guarantee them:
   observe mode: it logs to `~/.claude/hooks/famiglia/stop-observe.jsonl` and never blocks. It also reads the
   session's context size and, past 150k tokens, shows the user one line per 50k step: `/clear` when the work is
   finished, `/compact` when it isn't.
-- Both are best effort, a tripwire and not a sandbox; the real protection stays in `rules.md` and local-only
+- Both are best effort, a tripwire and not a sandbox; the real protection stays in the rules file and local-only
   database credentials.
 
 Steps:
@@ -121,49 +140,53 @@ Steps:
    often stops were flagged and why. Once the log looks right, add `--enforce` to the Stop hook's command in
    `~/.claude/settings.json`; it then blocks a flagged stop once and asks to run `/dev-flow` or say what remains.
 
-## 5. Check the environment
+## 6. Check the environment
 
-The `ENV-CHECK` block from step 1 holds the results. Fix only what the "If wrong" column says to fix; everything else
+The `ENV-CHECK` block from step 2 holds the results. Fix only what the "If wrong" column says to fix; everything else
 is reported. A line the block lacks (the script failed, or it couldn't run) is checked by hand with the commands in
 `scripts/env-check.sh`.
 
 | Check | Lines | If wrong |
 |---|---|---|
-| GitHub account | `gh-active:`, `gh-accounts:` | `gh auth switch -u anilsoylu`; if that account isn't in `gh-accounts:`, tell the user to run `gh auth login` |
-| Git author | `git-author:` (effective), `git-author-global:` | Name isn't `anilsoylu`: if the global identity is `anilsoylu`, set repo-local name and email from it; otherwise ask the user |
+| GitHub account | `gh-active:`, `gh-accounts:` | Report the active account. Not logged in: tell the user to run `gh auth login` |
+| Git author | `git-author:` (effective), `git-author-global:` | Report it. No name or email set: ask the user before the first commit |
 | Branch | `branch:`, `on-default-branch:` | On the default branch: first task starts on a new kebab-case feature branch (note) |
 | Docker | `docker:`, `compose:` (each service and its state) | Report; start services only when a test needs them |
 | Test database | `db:` (file, key, host only, `local` / `REMOTE` / `unresolved variable`, `template`) | `REMOTE` in a non-template file the tests use: ⚠ in the report plus a note that tests, migrations and seeds stay blocked until it points at local Docker; offer to switch it to the compose DB service. `unresolved variable`: find where the value comes from before calling it local. Never print credentials |
 | Tracked secrets | `tracked-env:`, `gitignore-env:` | Note it as a security risk; don't untrack or rewrite history without the user's yes |
 | Stack | `node:`, `python:`, `go:` (installed or lockfile versions, `(range)` when only the manifest has one), `compose-images:`, `stack-files:` | Report main frameworks and services with versions, used later for docs research. For an ecosystem the script only lists in `stack-files:`, read its lockfile |
 
-## 6. Report in Turkish
+## 7. Report
 
-Use ✓ for OK, ✗ for missing or failed, ⚠ for works but risky. Then a notes list for anything that needs attention
-(only include notes that apply), then ask what to work on.
+Write the report in the profile's `chat_language`: translate the labels below too. Use ✓ for OK, ✗ for missing or
+failed, ⚠ for works but risky. Then a notes list for anything that needs attention (only include notes that apply),
+then ask what to work on.
 
 ```
-Oturum hazır: <repo> (<current branch>, default: <default branch>)
+Session ready: <repo> (<current branch>, default: <default branch>)
+Profile: <chat_language>, repo in <repo_language> (saved | created now)
 <✓|✗> GitHub: <active account>
 <✓|✗> Git author: <name> <email>
 <✓|✗|⚠> Docker: <daemon state>; <compose services and their state>
 <✓|⚠> Test DB: <host>
-Stack: <framework@version, ...>; servisler: <postgres:17, ...>
-CLAUDE.md: kurallar bağlandı | zaten bağlı | güncellendi
-AGENTS.md: kurallar bağlandı | zaten bağlı | güncellendi
-Ajanlar (<araç>): kuruldu <list> | mevcut, dokunulmadı <list> | eski sürüm, güncellensin mi? <list>
-Hook'lar: kuruldu (gözlem modu) | zaten kurulu | atlandı | yalnızca Claude Code
+Stack: <framework@version, ...>; services: <postgres:17, ...>
+CLAUDE.md: rules wired | already wired | updated (old start-anil-session block replaced)
+AGENTS.md: rules wired | already wired | updated (old start-anil-session block replaced)
+Agents (<tool>): installed <list> | present, untouched <list> | older version, replace? <list>
+Hooks: installed (observe mode) | already installed | skipped | Claude Code only
 
-Notlar:
+Notes:
 - <default branch note, remote missing, non-local DB, tracked secrets, CLAUDE.md/AGENTS.md change goes into next commit>
 
-Ne üzerinde çalışalım?
+What should we work on?
 ```
 
 ## If something fails
 
 | Failure | Fix |
 |---|---|
+| `profile.py show` prints `needs-profile` and the user skips the questions | Use the `default-<key>:` values the user accepts; for a field with no default, stop and say `/kickoff` needs it. Don't render or wire rules without a complete profile. |
+| `profile.py render` exits 1 and names a missing field | Ask for that field, run `profile.py set <key>=<value>`, then rerun `render`. |
 | No `ENV-CHECK` block, or it shows the literal `!` line | Run `bash <this skill's folder>/scripts/env-check.sh` by hand from the project directory. |
 | `git is not runnable here` | Report git as ✗, still wire `CLAUDE.md` and `AGENTS.md` and install the agents, and skip the git rows. |
 | `db:` shows a `REMOTE` host the tests use | Stop and ask before any test, migration or seed; offer to point it at the compose DB service. |
@@ -173,4 +196,4 @@ Ne üzerinde çalışalım?
 | `opencode models` fails or lists nothing | Rerun with `--models small=inherit,medium=inherit,large=inherit` and note that every agent uses the session's model. |
 | `gh` is missing or not logged in | Report GitHub as ✗ and tell the user to run `gh auth login`; `/cpr` and merge wait until then. |
 
-From here on, plan in the main thread and hand work to the agents as `rules.md` routes them.
+From here on, plan in the main thread and hand work to the agents as the rules file routes them.

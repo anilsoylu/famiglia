@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = {
-    "Code: plan to production": ["start-anil-session", "dev-flow", "grill-with-docs", "grilling", "domain-modeling",
+    "Code: plan to production": ["kickoff", "dev-flow", "grill-with-docs", "grilling", "domain-modeling",
                                  "to-spec", "to-tickets", "setup-matt-pocock-skills", "triage", "review", "commit-gate",
                                  "perf", "optimize", "ci-speed", "security-audit", "clean", "cpr", "pr-update",
                                  "pr-ready", "pr-triage", "stacked-pr", "list-open-work", "suck-codebase",
