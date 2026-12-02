@@ -38,15 +38,20 @@ def frontmatter(p: Path) -> dict:
     return out
 
 
+DOUBLE_QUOTED = re.compile(r'"(?:[^"\\]|\\[0abtnvfre "/\\N_LP\t]|\\x[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})*"')
+BLOCK_HEADER = re.compile(r"[>|][-+1-9]{0,2}(\s+#.*)?")  # `>` or `|`, then only indentation/chomping indicators
 PLAIN_START = re.compile(r"""^[-?:,\[\]{}#&*!|>'"%@`]""")  # characters that can't start an unquoted YAML value
 
 
 def scalar_error(val: str, first: bool = True) -> str:
     """Why a one-line frontmatter value won't parse as intended, or ''. Only the forms the skills use are accepted:
     a full double- or single-quoted string, or plain text with no YAML indicators in it."""
-    if val[0] == '"':
-        return "" if re.fullmatch(r'"(?:[^"\\]|\\.)*"', val) else "double-quoted value with text after the closing quote"
-    if val[0] == "'":
+    if not first:  # a continuation line of an unquoted value: quotes are plain text, but '#' starts a comment
+        if val[0] == "#":
+            return "a continuation line starts with '#', which YAML reads as a comment; reword or quote the value"
+    elif val[0] == '"':
+        return "" if DOUBLE_QUOTED.fullmatch(val) else "double-quoted value with text after the closing quote or a bad escape"
+    elif val[0] == "'":
         return "" if re.fullmatch(r"'(?:[^']|'')*'", val) else "single-quoted value with text after the closing quote"
     if first and PLAIN_START.match(val):
         return f"unquoted value starts with {val[0]!r}; quote it"
@@ -77,9 +82,14 @@ def yaml_errors(p: Path) -> list:
             if not indented:
                 key = km.group(1)
                 style = "nested" if not val else "block" if val[0] in ">|" else "plain" if val[0] not in "\"'" else "quoted"
-            if not val or val[0] in ">|":
+            if not val:
                 continue
-            err = scalar_error(val)
+            if val[0] in ">|":
+                if BLOCK_HEADER.fullmatch(val):
+                    continue
+                err = "text after a `>` or `|` block header; move it to the next, indented line"
+            else:
+                err = scalar_error(val)
         else:
             err = "line is not `key: value`"
         if err:
