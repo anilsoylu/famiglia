@@ -12,6 +12,15 @@ ENV.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAM
            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 REMOTE = "remote"
 GUARD_CASES = [  # (name, command, fixture dir, expected decision or None)
+    ("push", "git push -u origin feat/x", "feature", None),
+    ("force flag at the end", "git push origin feat/x --force", "feature", "ask"),
+    ("force with lease", "git push --force-with-lease=feat/x origin feat/x", "feature", "ask"),
+    ("short flag cluster", "git push -uf origin feat/x", "feature", "ask"),
+    ("plus refspec", "git push origin +feat/x", "feature", "ask"),
+    ("delete by colon refspec", "git push origin :feat/x", "feature", "ask"),
+    ("delete flag", "cd . && git push origin --delete feat/x", "feature", "ask"),
+    ("push option value is not a flag", "git push -o ci.skip origin feat/x", "feature", None),
+    ("force push in a commit message", 'git commit -m "never git push --force"', "feature", None),
     ("commit on master", "git commit -m x", "master", "deny"),
     ("commit on a feature branch", "git commit -m x", "feature", None),
     ("remote host", "npx prisma migrate deploy", REMOTE, "deny"),

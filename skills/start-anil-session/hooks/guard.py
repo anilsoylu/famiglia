@@ -2,6 +2,9 @@
 """PreToolUse hook (Bash) that enforces two rules from rules.md that markdown alone can't guarantee.
 
 - `git commit` on the repo's default branch is denied.
+- A `git push` that rewrites or deletes remote history (`--force`, `-f`, `--force-with-lease`, `--delete`, `-d`,
+  `--mirror`, `--prune`, a `+` or `:` refspec) asks the user, wherever the flag sits. An allow rule such as
+  `Bash(git push:*)` matches these too, so the hook is what stops them.
 - Migration, seed and schema-push commands are denied when the database host is remote, allowed when it is local
   (`localhost`, `127.0.0.1`, `::1` or a docker-compose service name) and left to the user (ask) when it can't be
   resolved. The reason names only the host, never the URL or a password.
@@ -61,6 +64,8 @@ LOCAL = {"localhost", "127.0.0.1", "::1"}
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 REASON_BRANCH = "Commit on a feature branch; rules.md: never on the default branch."
 REASON_DB = "rules.md: migrations run against local Docker only."
+REASON_PUSH = "This push rewrites or deletes remote history; the user decides each one."
+PUSH_LONG = ("--force", "--force-with-lease", "--force-if-includes", "--delete", "--mirror", "--prune")
 REASON_SUBST = f"A command substitution runs a migration; the guard can't tell where. {REASON_DB}"
 
 
@@ -305,6 +310,20 @@ def check_db(cwd, words, env):
     return "deny", f"Database host '{host}' is not local Docker. {REASON_DB} Ask the user."
 
 
+def rewrites_remote(args):
+    """True when `git push` args force, delete or mirror: a long flag, a short cluster with f or d, a +/: refspec."""
+    for arg in args:
+        if arg == "--":
+            continue
+        if arg.split("=", 1)[0] in PUSH_LONG:
+            return True
+        if arg.startswith("-") and not arg.startswith("--") and set(arg[1:]) & {"f", "d"}:
+            return True
+        if arg.startswith(("+", ":")):
+            return True
+    return False
+
+
 def judge(command, cwd, exported, depth=0):
     """(decision, reason) for the first segment of `command` that needs one, else None."""
     switched = False
@@ -333,6 +352,8 @@ def judge(command, cwd, exported, depth=0):
                 switched = switched or switches_branch(where, words[words.index(sub) + 1:])
             elif sub == "commit" and not switched and on_default_branch(where):
                 return "deny", REASON_BRANCH
+            elif sub == "push" and rewrites_remote(words[words.index(sub) + 1:]):
+                return "ask", REASON_PUSH
         elif is_migration(words):
             verdict = check_db(cwd, words, env)
             if verdict:
