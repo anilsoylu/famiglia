@@ -166,7 +166,7 @@ python3 skills/kickoff/scripts/install-hooks.py             # install
 
 | Skill | What it does | From |
 |---|---|---|
-| [kickoff](skills/kickoff/) | Set up a project for agent work: your profile's rules (chat language, repo language, git identity), wired into CLAUDE.md and AGENTS.md, a subagent… | famiglia |
+| [kickoff](skills/kickoff/) | Set up a project for agent work. | famiglia |
 | [dev-flow](skills/dev-flow/) | Stage-aware delivery flow for a feature or project: plan with guardian risk review, build, review, commit gate, merge through /cpr, and the… | famiglia |
 | [grill-with-docs](skills/grill-with-docs/) | A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go. | [mattpocock/skills](https://github.com/mattpocock/skills) |
 | [grilling](skills/grilling/) | Grill the user relentlessly about a plan, decision, or idea. | [mattpocock/skills](https://github.com/mattpocock/skills) |
