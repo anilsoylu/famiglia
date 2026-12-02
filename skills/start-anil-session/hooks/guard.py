@@ -7,7 +7,9 @@
   force-pushes) asks the user, wherever it sits, including inside `$(...)`. An allow rule such as `Bash(git push:*)`
   matches these too, so the hook is what stops them.
 
-Every segment is judged and the strictest verdict wins: a deny later in the command beats an earlier ask.
+Every segment is judged and the strictest verdict wins: a deny later in the command beats an earlier ask. A push made
+history-rewriting in a separate step (`git config remote.x.mirror true`, `git remote add --mirror=push`,
+`--config-env`) is not caught.
 - Migration, seed and schema-push commands are denied when the database host is remote, allowed when it is local
   (`localhost`, `127.0.0.1`, `::1` or a docker-compose service name) and left to the user (ask) when it can't be
   resolved. The reason names only the host, never the URL or a password.
@@ -69,7 +71,8 @@ REASON_BRANCH = "Commit on a feature branch; rules.md: never on the default bran
 REASON_DB = "rules.md: migrations run against local Docker only."
 REASON_PUSH = "This push rewrites or deletes remote history; the user decides each one."
 PUSH_VALUE_OPTS = ("-o", "--push-option", "--repo", "--receive-pack", "--exec")  # these take the next argument
-PUSH_CONFIG = re.compile(r"^remote\..+\.(mirror=(true|yes|on|1)\b|push=[+:])", re.I)
+# `-c remote.x.mirror` with no value is true, and so is any value but false/no/off/0 or empty.
+PUSH_CONFIG = re.compile(r"^remote\..+\.(mirror(=(?!(false|no|off|0+)?$).*)?$|push=[+:])", re.I)
 PUSH_LONG = ("--force", "--force-with-lease", "--force-if-includes", "--delete", "--mirror", "--prune")
 REASON_SUBST = f"A command substitution runs a migration; the guard can't tell where. {REASON_DB}"
 
