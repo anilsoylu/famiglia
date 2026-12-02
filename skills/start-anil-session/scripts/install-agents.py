@@ -86,7 +86,7 @@ def opencode_file(meta, body, models):
         rules.append((action, "*", "allow"))
     if "read" in [r[0] for r in rules]:  # like Claude's Read: outside the project too, with OpenCode's .env rules
         rules += [("external_directory", "*", "allow"), ("read", "*.env", "ask"), ("read", "*.env.*", "ask"), ("read", "*.env.example", "allow")]
-    lines = ["---", f"description: {toml_string(meta["description"])}", "mode: subagent"]
+    lines = ["---", f"description: {toml_string(meta['description'])}", "mode: subagent"]
     model = models.get(TIERS.get(meta.get("model"), "medium"))
     if model and model != "inherit":
         lines.append(f"model: {toml_string(model)}")
