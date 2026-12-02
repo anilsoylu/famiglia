@@ -38,6 +38,21 @@ def frontmatter(p: Path) -> dict:
     return out
 
 
+def yaml_errors(p: Path) -> list:
+    """Top-level frontmatter values a YAML parser rejects. A plain (unquoted) scalar can't hold ': ' or ' #', and
+    the skills CLI skips a skill whose frontmatter doesn't parse."""
+    m = re.match(r"^---\n(.*?)\n---\n", p.read_text(), re.S)
+    out = []
+    for line in (m.group(1).splitlines() if m else []):
+        key, sep, val = line.partition(": ")
+        val = val.strip()
+        if not sep or not re.match(r"^\w[\w-]*$", key) or not val or val[0] in "\"'>|[{&*!":
+            continue
+        if ": " in val or val.endswith(":") or " #" in val:
+            out.append(f"frontmatter {key!r} has ': ' or ' #' in an unquoted value; quote it or reword")
+    return out
+
+
 def main() -> int:
     vendored = {n for s in json.loads((ROOT / "vendor.json").read_text())["sources"] for n in s["skills"]}
     errors, warnings = [], []
@@ -46,6 +61,7 @@ def main() -> int:
         if not sk.exists():
             errors.append(f"{skill.name}: no SKILL.md"); continue
         fm = frontmatter(sk)
+        (warnings if skill.name in vendored else errors).extend(f"{skill.name}: {e}" for e in yaml_errors(sk))
         if fm.get("name") != skill.name:
             errors.append(f"{skill.name}: frontmatter name is {fm.get('name')!r}")
         desc = fm.get("description", "").strip("\"'>|- ")

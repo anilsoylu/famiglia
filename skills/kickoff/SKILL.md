@@ -1,6 +1,6 @@
 ---
 name: kickoff
-description: Set up a project for agent work: your profile's rules (chat language, repo language, git identity), wired into CLAUDE.md and AGENTS.md, a subagent roster for Claude Code, Codex and OpenCode, safety hooks and an environment check.
+description: Set up a project for agent work. Writes your profile's rules (chat language, repo language) into CLAUDE.md and AGENTS.md, installs a subagent roster for Claude Code, Codex and OpenCode and the safety hooks, and runs an environment check.
 disable-model-invocation: true
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/env-check.sh), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/profile.py *)
 metadata:
