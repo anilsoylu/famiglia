@@ -1,6 +1,12 @@
 # famiglia
 
-<!-- INTRO -->
+Agent skills that take a feature from plan to merged PR, run SEO for a site, and keep agent-written text from
+reading as AI. For Claude Code, Codex, Cursor and OpenCode.
+
+- `dev-flow`: takes a feature from plan and risk review to a merged PR, then runs a production-readiness audit.
+- `kickoff`: one command per project sets your working rules, subagents and hooks that block commits to the default branch.
+- `seo-agency`: runs a site's SEO in stages, with a weekly Search Console loop and state kept in `agency/`.
+- `no-tropes` and `humanizer`: strip AI tells from PR bodies, commit messages and docs the agent writes.
 
 <!-- DEMO: add docs/demo.gif here -->
 
