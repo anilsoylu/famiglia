@@ -1,14 +1,14 @@
 # famiglia
 
 Agent skills that take a feature from plan to merged PR, run SEO for a site, and keep agent-written text from
-reading as AI. For Claude Code, Codex, Cursor and OpenCode.
+reading as AI. For Claude Code, Codex, Cursor, OpenCode and any agent that supports the
+[Agent Skills spec](https://agentskills.io).
 
 - `dev-flow`: takes a feature from plan and risk review to a merged PR, then runs a production-readiness audit.
-- `kickoff`: one command per project sets your working rules, subagents and hooks that block commits to the default branch.
+- `kickoff`: one command per project sets your working rules and subagents, plus Claude Code hooks that block commits
+  to the default branch.
 - `seo-agency`: runs a site's SEO in stages, with a weekly Search Console loop and state kept in `agency/`.
 - `no-tropes` and `humanizer`: strip AI tells from PR bodies, commit messages and docs the agent writes.
-
-<!-- DEMO: add docs/demo.gif here -->
 
 ## Install
 
@@ -62,8 +62,8 @@ All the tables (code, SEO, writing, growth): [docs/guide.md](docs/guide.md#use).
 
 famiglia is eleven skills of its own (`dev-flow`, `review`, `commit-gate`, `optimize`, `ci-speed`, `suck-codebase`,
 `find-state-machines`, `papercut`, `seo-agency`, `product-growth-audit`, `kickoff`) plus the best
-skills they hand work to, bundled unchanged from their authors. `kickoff` can also install subagents and two hooks
-(Claude Code only). The full list is in [docs/skills.md](docs/skills.md); how it all fits together is in
+skills they hand work to, bundled unchanged from their authors. `kickoff` can also install subagents (Claude Code, Codex,
+OpenCode) and two hooks (Claude Code only). The full list is in [docs/skills.md](docs/skills.md); how it all fits together is in
 [docs/guide.md](docs/guide.md).
 
 ## Contributing

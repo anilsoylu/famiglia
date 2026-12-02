@@ -2,7 +2,7 @@
 """Regenerate the skill and credits tables in docs/skills.md from each SKILL.md and vendor.json.
 
   scripts/sync-readme.py          rewrite the blocks between <!-- SKILLS:START/END --> and <!-- CREDITS:START/END -->
-  scripts/sync-readme.py --check  exit 1 if README.md is stale or a skill has no group below
+  scripts/sync-readme.py --check  exit 1 if docs/skills.md is stale or a skill has no group below
 
 A new skill must be added to GROUPS, so docs/skills.md never lists it under the wrong heading.
 """
@@ -77,16 +77,16 @@ def replace(text: str, tag: str, body: str) -> str:
 
 def main() -> int:
     cfg = json.loads((ROOT / "vendor.json").read_text())
-    readme = ROOT / "docs" / "skills.md"
+    doc = ROOT / "docs" / "skills.md"
     skills, problems = skills_block(cfg)
-    new = replace(replace(readme.read_text(), "SKILLS", skills), "CREDITS", credits_block(cfg))
+    new = replace(replace(doc.read_text(), "SKILLS", skills), "CREDITS", credits_block(cfg))
     for p in problems:
         print("FAIL", p)
     if "--check" in sys.argv:
-        stale = new != readme.read_text()
+        stale = new != doc.read_text()
         print("docs/skills.md is stale: run scripts/sync-readme.py" if stale else "docs/skills.md is up to date")
         return 1 if stale or problems else 0
-    readme.write_text(new)
+    doc.write_text(new)
     print(f"docs/skills.md synced ({len(problems)} problem(s))")
     return 1 if problems else 0
 
